@@ -39,6 +39,8 @@ timetable, downloads the file and imports it into their calendar app.
 - Output goes into Google Calendar (Settings → Import & export), Apple Calendar or Outlook.
   The file is a snapshot; a changed timetable means deleting the old calendar and importing
   a new file.
+- Part of a family with PrereqFlow and GPA Tools (areeb-ece.github.io/GPATools/): the
+  saved term's courses are what GPA Tools grades.
 - Served at areeb-ece.github.io/otucalendar/ from its own repo; static, no build step.
 
 ## Capabilities and Constraints
@@ -50,9 +52,13 @@ timetable, downloads the file and imports it into their calendar app.
   every week) with a week table giving the exact dates of alternating and part-term classes.
 - Strict CSP: no inline scripts or styles, no `style` attributes (styles go through CSSOM),
   no network connections. No third-party code, no dependencies.
-- Nothing about the schedule is stored. Only templates (`otucalendar.style`), the offline
-  theme (`otucalendar.theme`) and the shared display settings (`design.settings`) are kept
-  in localStorage.
+- Only a small part of the schedule is stored: per term, course code, title, CRN and
+  schedule type, under `otu.schedule.v1`, so GPA Tools on the same site can create the
+  courses a student is grading for (no rooms, instructors, dates, names or student
+  numbers; never the fictional sample). A checkbox in the GPA Tools panel forgets it and
+  stops saving (`otucalendar.shareGpa`); "Start over" leaves it. Also kept in localStorage:
+  templates (`otucalendar.style`), the offline theme (`otucalendar.theme`) and the shared
+  display settings (`design.settings`). Nothing is sent anywhere.
 - Uses the shared design system from areeb-ece.github.io/design/ (tokens, sd- components,
   settings, night sky, text font) and keeps an offline fallback in `css/style.css` for when
   the page is opened from disk.

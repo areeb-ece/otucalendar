@@ -226,3 +226,11 @@ test("a reading week given with the classes: nothing meets, and bi-weekly classe
   assert.deepEqual(OC.editableSchedule([m]).courses[0].meetings[0].reading_week, { start: "2027-01-18", end: "2027-01-22" });
   assert.match(OC.normalize(course(2, { start: "2027-01-22", end: "2027-01-18" })).warnings[0], /reading_week/);
 });
+
+test("suiteTerms groups real courses by term and leaves out DEMO codes and bad terms", () => {
+  const m = (term, code, kind) => ({ term, code, title: "T " + code, crn: "40001", kind, instructor: "X", room: "R1" });
+  const r = OC.suiteTerms([m("202609", "MATH 1010U", "Lecture"), m("202609", "MATH 1010U", "Tutorial"), m("202701", "PHY 1010U", "Lecture"), m("202609", "DEMO 2100U", "Lecture"), m("", "ENGR 1015U", "Lecture"), m("2026", "ENGR 1015U", "Lecture")]);
+  assert.deepEqual(Object.keys(r), ["202609", "202701"]);
+  assert.equal(r["202609"].length, 2);
+  assert.deepEqual(r["202609"][0], { code: "MATH 1010U", title: "T MATH 1010U", crn: "40001", kind: "Lecture" });
+});

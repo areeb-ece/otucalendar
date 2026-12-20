@@ -54,9 +54,13 @@ OTU Calendar imports a course schedule from Ontario Tech's Schedule Details page
   markup is never inserted into the page. Only course fields are read from it: code,
   title, CRN, schedule type, status, meeting dates, days, times, building and room.
   Your name, student number and any session tokens on the page are ignored.
-- **Nothing kept.** The schedule lives only in memory. Only your appearance templates
-  and the display settings (theme, background; shared with the other sites on
-  areeb-ece.github.io) are stored, in `localStorage`.
+- **Kept for GPA Tools only.** Your appearance templates and the display settings (theme,
+  background; shared with the other sites on areeb-ece.github.io) are stored in
+  `localStorage`. So, for [GPA Tools](https://areeb-ece.github.io/GPATools/) on the same
+  site, is each imported term's course code, title, CRN and schedule type (no rooms,
+  instructors, dates, name or student number), under `otu.schedule.v1`. Nothing is sent
+  anywhere. The fictional sample is never saved. Untick "Keep this term's courses for GPA
+  Tools" in the GPA Tools panel to remove it and stop saving; "Start over" leaves it.
 - A saved schedule page contains your name and student number, so delete it once
   your calendar is made and sign out of MyOntarioTech.
 
