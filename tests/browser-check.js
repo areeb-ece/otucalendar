@@ -187,6 +187,9 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(["bi-weekly · set 1", "bi-weekly · set 2"].map(n => term.filter(t => t === n).length), [1, 1], "each bi-weekly lab is one block, not one per date");
     console.log(`ok Banner paste: ${p.crns.length} sections, reading week W6 confirmed, ${after.count} events`);
 
+    assert.equal(await page.evaluate(() => localStorage.getItem("otu.schedule.v1")), null, "fictional DEMO schedules and the sample are never saved for GPA Tools");
+    assert.ok(await page.isHidden("#pGpa"));
+
     // by hand, the last resort: a lecture and a lab of one course, then a second course
     await page.click("#btnHome");
     await page.click('#welcomeDlg [data-import-tab="manual"]');
@@ -223,6 +226,39 @@ const server = http.createServer((req, res) => {
     assert.deepEqual(rw, { count: hand.count - 3 - 1, w2: 0, lab: ["2027-01-15", "2027-02-05", "2027-02-19"], rw: "2027-01-18" });
     assert.match(await page.textContent("#rwBar"), /Reading week: W2, Jan 18–22\. Entered with your classes/);
     console.log(`ok by hand: ${hand.codes.length} courses, ${hand.count} events; reading week W2 → ${rw.count}`);
+
+    // GPA Tools: the by-hand term was saved with only code, title, CRN and type; the box forgets it
+    const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("otu.schedule.v1")));
+    const kept = await saved();
+    assert.deepEqual(Object.keys(kept.terms), ["202701"]);
+    assert.deepEqual(kept.terms["202701"].courses.map(c => c.code), ["CHEM 1800U", "PHY 1010U"]);
+    assert.deepEqual(Object.keys(kept.terms["202701"].courses[0]).sort(), ["code", "crns", "kinds", "title"]);
+    assert.deepEqual(kept.terms["202701"].courses[0].kinds, ["Lecture", "Laboratory"]);
+    assert.match(await page.textContent("#pGpa"), /Winter 2027/);
+    assert.equal(await page.getAttribute("#gpaLink", "href"), "/GPATools/");
+    await page.uncheck("#gpaShare");
+    assert.equal(await page.evaluate(() => localStorage.getItem("otu.schedule.v1")), null);
+    assert.equal(await page.evaluate(() => localStorage.getItem("otucalendar.shareGpa")), "off");
+    // a real saved page (the sample's DEMO codes renamed) saves its term, and "Start over" keeps it
+    const real = path.join(tmp, "real-schedule.html");
+    fs.writeFileSync(real, fs.readFileSync(path.join(ROOT, "samples/saved-schedule-page.example.html"), "utf8").replace(/DEMO/g, "TEST"));
+    await page.click("#btnHome");
+    await page.setInputFiles("#fileInput", real);
+    await page.waitForSelector("#reportDlg:not([hidden])");
+    await page.click("#reportDlg footer .sd-primary");
+    assert.equal(await page.evaluate(() => localStorage.getItem("otu.schedule.v1")), null, "while off, nothing is saved");
+    await page.check("#gpaShare");
+    const again = await saved();
+    assert.deepEqual(Object.keys(again.terms), ["202609"]);
+    const tc = again.terms["202609"].courses;
+    assert.ok(tc.length && tc.every(c => /^TEST \d{4}U$/.test(c.code) && c.title && c.crns.length && c.kinds.length));
+    assert.ok(!/Example Teacher|Building|Room|20\d\d-\d\d-\d\d/i.test(JSON.stringify(again)), "no rooms, instructors or dates are saved");
+    await page.click("#btnHome");
+    assert.deepEqual(Object.keys((await saved()).terms), ["202609"], "Start over keeps the saved terms");
+    await page.click("#welcomeDlg [data-action=sample]");
+    assert.deepEqual(Object.keys((await saved()).terms), ["202609"], "the sample does not touch them");
+    await page.click("#reportDlg footer .sd-primary");
+    console.log("ok GPA Tools: saved, switched off, kept on start over, sample not saved");
 
     // "by areeb" goes to the portfolio; the phone layout still has room for the image button
     assert.equal(await page.getAttribute(".brandline .by", "href"), "https://areeb-ece.github.io/");

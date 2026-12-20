@@ -135,9 +135,32 @@ function loadPayload(payload, info) {
   }
   S.week = -1;
   rebuild();
+  syncSuite();
   closeAll();
   showReport();
 }
+
+// ── GPA Tools: the terms' course codes, titles, CRNs and types, kept in this browser ──
+const SHARE_KEY = "otucalendar.shareGpa";
+let sharing = true;
+try { sharing = localStorage.getItem(SHARE_KEY) !== "off"; } catch (e) {}
+function syncSuite() {
+  const terms = S.payload && !(S.info && S.info.kind === "sample") ? OC.suiteTerms(S.meetings) : {};
+  const codes = Object.keys(terms);
+  S.suiteTerms = codes;
+  for (const t of codes) { if (sharing) OTUSuite.saveScheduleTerm(t, terms[t]); else OTUSuite.forgetSchedule(t); }
+  $("#pGpa").hidden = !codes.length;
+  $("#gpaShare").checked = sharing;
+  $("#gpaLink").href = OTUSuite.PATHS.gpa;
+  $("#gpaNote").textContent = sharing
+    ? `Course codes, titles and CRNs for ${codes.map(OTUSuite.termLabel).join(" and ")} are kept in this browser for GPA Tools.`
+    : "Nothing is kept for GPA Tools.";
+}
+$("#gpaShare").addEventListener("change", e => {
+  sharing = e.target.checked;
+  try { localStorage.setItem(SHARE_KEY, sharing ? "on" : "off"); } catch (err) {}
+  syncSuite();
+});
 
 function normalizeNow() {
   const r = OC.normalize(S.payload, { start: S.fallback.start, end: S.fallback.end });

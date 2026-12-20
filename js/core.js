@@ -581,8 +581,20 @@ const OC = (() => {
     return { format: "ontario-tech-calendar-v1", timezone: TZ, courses: [...courses.values()] };
   }
 
+  // The part of a schedule GPA Tools may keep: per Banner term, code, title, CRN and schedule type.
+  // Skips the fictional DEMO courses and meetings without a six-digit term.
+  function suiteTerms(meetings) {
+    const out = {};
+    for (const m of meetings || []) {
+      const term = text(m.term), code = text(m.code);
+      if (!/^\d{6}$/.test(term) || !code || /^DEMO\b/i.test(code)) continue;
+      (out[term] = out[term] || []).push({ code, title: text(m.title), crn: text(m.crn), kind: text(m.kind) });
+    }
+    return out;
+  }
+
   return {
-    TZ, WEEKDAYS, DAY_LABELS, DAY_MS, text, validCrn, pick, parseDate, parseTime, parseDays, hhmm,
+    suiteTerms, TZ, WEEKDAYS, DAY_LABELS, DAY_MS, text, validCrn, pick, parseDate, parseTime, parseDays, hhmm,
     dayNum, ymd, isoDay, weekday, courseRecords, meetingRecords, instructors, label, normalize,
     exclusions, exclusionText, zoneParts, zoneOffset, zonedToUtc, localOf, occurrences, termWeeks, classPatterns, readingWeek, weekList, weekNames,
     DEFAULT_STYLE, PRESETS, PLACEHOLDERS, roomLabel, valuesFor, templateParts, renderTemplate, renderEvent,
