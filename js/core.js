@@ -126,10 +126,12 @@ const OC = (() => {
       if (!code) code = [text(course.subject), text(course.courseNumber)].filter(Boolean).join(" ");
       const title = text(pick(course, ["courseTitle", "title"], crn ? `CRN ${crn}` : code));
       const lbl = `${code || title}${crn ? ` (CRN ${crn})` : ""}`;
-      // Registration-history pages can contain dropped or waitlisted sections.
+      // Registration-history pages can contain dropped or waitlisted sections, and Banner words
+      // them several ways ("Wait Listed", "Drop/Delete"). "Registered from Waitlist" is in.
       const status = text(pick(course, ["registrationStatusDescription", "statusDescription", "status"])).toLowerCase();
       const statusCode = text(pick(course, ["registrationStatus", "registrationStatusCode"])).toUpperCase();
-      if (["drop", "withdraw", "waitlist", "cancel"].some(w => status.includes(w)) || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) {
+      const out = !/^\W*(web )?registered\b/.test(status) && /drop|withdr|wait[\s-]?list|cancel|delete/.test(status);
+      if (out || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) {
         result.warnings.push(`${lbl}: excluded registration status ${status || statusCode}.`);
         continue;
       }

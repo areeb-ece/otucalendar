@@ -234,3 +234,9 @@ test("suiteTerms groups real courses by term and leaves out DEMO codes and bad t
   assert.equal(r["202609"].length, 2);
   assert.deepEqual(r["202609"][0], { code: "MATH 1010U", title: "T MATH 1010U", crn: "40001", kind: "Lecture" });
 });
+
+test("registration status: every wording of not being in the class, and being in it", () => {
+  const count = s => OC.normalize([{ ...bannerCourse(), registrationStatusDescription: s }]).meetings.length;
+  for (const s of ["Wait Listed", "**Wait-Listed**", "Waitlisted", "Deleted", "Drop/Delete", "Web Dropped", "Withdrew", "Canceled"]) assert.equal(count(s), 0, s);
+  for (const s of ["", "Registered", "**Web Registered**", "Registered from Waitlist"]) assert.equal(count(s), 1, s);
+});

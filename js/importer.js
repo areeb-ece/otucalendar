@@ -169,7 +169,7 @@ const OI = (() => {
     if (end) info.endDate = end[1];
 
     // Only a labelled status or a table cell counts; course titles may contain these words.
-    const STATUS = "(?:\\*{0,2}(?:Web )?(?:Dropped|Drop|Withdrawn|Withdraw|Wait ?Listed|Waitlisted|Cancelled|Deleted|Registered)\\*{0,2})";
+    const STATUS = "(?:\\*{0,2}(?:Web )?(?:Dropped|Drop(?:/Deleted?)?|Withdrawn|Withdraw|Wait[ -]?Listed|Cancell?ed|Deleted|Registered)\\*{0,2})";
     const status = section.slice(0, 600).match(new RegExp(`Status\\s*:?\\s*\\|?\\s*(${STATUS})`, "i")) || line.match(new RegExp(`\\|\\s*(${STATUS})\\s*(?:\\||$)`, "i"));
     if (status && !/registered/i.test(status[1])) info.status = status[1].replace(/\*/g, "");
     const instr = section.match(/\bInstructors?\s*:\s*([A-Z][A-Za-z.'\- ]+(?:,\s*[A-Z][A-Za-z.'\- ]+)*?)(?=\s*(?:\(Primary\)|\||\n|$|[A-Z][a-z]+\s*:))/);
