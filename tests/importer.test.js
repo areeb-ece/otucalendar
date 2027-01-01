@@ -158,3 +158,18 @@ test("pasted schedule details that name the subject in full: code, CRN and type 
   const lone = OI.importSource(NEW_FORMAT.slice(NEW_FORMAT.indexOf("Class Schedule for")));
   assert.deepEqual([...new Set(lone.payload.courses.map(c => c.code))], ["DEMO 2100U", "DEMO 2200U"]);
 });
+
+test("sections you aren't in are left out, whatever the page calls it", () => {
+  const list = s => `Stats | DEMO 2200U Section 002\nCRN: 90021\nRegistration Status: ${s}\n09/08/2026 -- 12/07/2026 Tuesday 11:10 AM - 12:30 PM Type: Lecture`;
+  const row = s => `Stats | DEMO 2200U, 002 | 3 | 90021 | Lecture | ${s}\n09/08/2026 -- 12/07/2026 Tuesday 11:10 AM - 12:30 PM Type: Lecture`;
+  for (const s of ["Wait Listed", "**Wait Listed**", "Waitlisted", "Wait-listed", "Deleted", "Drop/Delete", "Web Dropped", "Withdrawn", "Cancelled", "Canceled"]) {
+    for (const text of [list(s), row(s)]) {
+      const n = OC.normalize(OI.importSource(text).payload);
+      assert.equal(n.meetings.length, 0, `${s} is left out`);
+      assert.match(n.warnings.join(), /DEMO 2200U.*excluded registration status/, `${s} is explained`);
+    }
+  }
+  for (const s of ["Registered", "**Web Registered**"]) for (const text of [list(s), row(s)]) {
+    assert.equal(OC.normalize(OI.importSource(text).payload).meetings.length, 1, `${s} is kept`);
+  }
+});
