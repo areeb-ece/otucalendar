@@ -88,6 +88,7 @@ main:focus{outline:0}
 .wk.aslist{margin-bottom:14px}
 .days>li{padding:0 0 18px}
 .days>li:first-child{border-top:2px solid var(--ink);padding-top:4px}
+.days h2+.b{margin:8px 0}
 .days h2{font-size:18px;display:flex;align-items:center;gap:8px}
 .days h2 button{border:0;background:none;padding:0;min-height:44px;cursor:pointer;font-weight:650;text-align:start}
 .days .k{display:grid;grid-template-columns:104px minmax(0,1fr);gap:0 12px;width:100%;padding:8px 10px;margin-top:6px;font-size:16px;align-items:center;min-height:62px}

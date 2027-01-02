@@ -5,7 +5,7 @@
 const App = (() => {
   const { $, undo, say, download, typing } = SuiteUI;
   const P = OProof;
-  const STYLE_KEY = "otucalendar.style", SHARE_KEY = "otucalendar.shareGpa", KEPT_KEY = "otucalendar.kept";
+  const STYLE_KEY = "otucalendar.style", SHARE_KEY = "otucalendar.shareGpa", KEPT_KEY = "otucalendar.schedule.v1";
   const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
   const put = (k, v) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); return true; } catch (e) { return false; } };
   const json = v => { try { return JSON.parse(v); } catch (e) { return null; } };
@@ -47,7 +47,7 @@ const App = (() => {
     A.dirty = true;
     save();
     const now = new Set(A.V.events.map(e => e.uid)), w = A.V.weeks[A.week];
-    const ghosts = w ? before.events.filter(e => e.day >= w.start && e.day < w.start + 7 && !now.has(e.uid)) : [];
+    const ghosts = w ? before.events.filter(e => e.day >= w.start && e.day < w.start + 7 && !now.has(e.uid) && A.V.classOf && A.V.classOf.has(e.id)) : [];
     draw({ ghosts: ghosts.length ? { week: A.week, events: ghosts } : null });
     const d = A.V.count - n0;
     undo(`${text}${more.count === false || !d ? "" : `, ${P.classes(Math.abs(d))} ${d < 0 ? "fewer" : "more"}`}.`, () => restore(was));

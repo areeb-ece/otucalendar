@@ -147,7 +147,7 @@ const Views = (() => {
         (t => t && t !== code ? h("p", { text: t }) : null)((V.classes.find(c => c.m.code === code) || { m: {} }).m.title),
         V.classes.filter(c => c.m.code === code).map(c => h("label", {},
           h("input", { type: "checkbox", "data-f": "on" + c.id, checked: c.on, onchange: () => App.toggleClass(c.id) }),
-          h("span", {}, h("b", { text: P.kindOf(c.m) }), `${P.and(c.m.days.map(x => P.DAYS[x].slice(0, 3)))}, ${P.span(c.m.startTime, c.m.endTime)}${c.pattern ? `, ${c.pattern}` : ""}`)))))),
+          h("span", {}, h("b", { text: P.kindOf(c.m) }), `${P.and(c.m.days.map(x => P.DAYS[x].slice(0, 3)))}, ${P.span(c.m.startTime, c.m.endTime)}${c.pattern ? `, ${c.pattern}` : ""}`, c.on ? h("span", { class: "sr", text: `, ${P.classes(c.n)}` }) : null)))))),
       b("Add a class", () => Dialogs.addClass(), { "data-f": "add" }));
     return d;
   }
@@ -216,7 +216,7 @@ const Views = (() => {
   }
   function take() {
     const V = App.V, D = App.D;
-    if (!V.count) return [h("h2", { class: "lead", tabindex: "-1", text: "There’s nothing to put in the file" }), h("p", { class: "gone", text: V.without.length ? keep(`Every class is out: ${P.and(V.without)}.`) : "No class has a day and a time." }), h("div", { class: "take" }, b("Add a class", () => Dialogs.addClass(), { "data-f": "add0" }))];
+    if (!V.count) return [h("h2", { class: "lead", tabindex: "-1", text: "There’s nothing to put in the file" }), h("p", { class: "gone", text: V.error ? `The event wording can’t be used: ${V.error}` : V.without.length ? keep(`Every class is out: ${P.and(V.without)}.`) : "No class has a day and a time." }), h("div", { class: "take" }, b("Add a class", () => Dialogs.addClass(), { "data-f": "add0" }))];
     return [h("h2", { class: "lead", tabindex: "-1", text: `${P.classes(V.count)}, ready to download` }),
       V.without.length ? h("p", { class: "gone", text: keep(`Without ${P.and(V.without)}.`) }) : null,
       h("div", { class: "take" },
@@ -260,6 +260,7 @@ const Views = (() => {
     if (App.view === "add") main.replaceChildren(first());
     else main.replaceChildren(h("div", { class: "cols" }, side(), h("div", { class: "left" }, V.meetings.length ? [strip(), week(), panels()] : nothing())));
     bar();
+    $("#safe").hidden = App.view === "add";
     document.title = App.view === "week" && V.termName ? `${V.termName}, OTU Calendar` : "OTU Calendar";
     const live = App.view !== "week" ? "" : V.open.length ? `${P.plural(V.open.length, "question")} left` : V.count ? `${P.classes(V.count)}, ready to download` : "Nothing to put in the file";
     if ($("#live").textContent !== live) $("#live").textContent = live;

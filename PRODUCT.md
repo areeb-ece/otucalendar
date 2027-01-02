@@ -45,17 +45,18 @@ timetable, downloads the file and imports it into their calendar app.
 
 ## Capabilities and Constraints
 
-- Import, event-text templates with placeholders and presets, reminder, calendar name,
-  skip dates (typed or by clicking a day), per-meeting include and repeat interval,
-  fallback term dates, week preview with event details, raw `.ics` view, `.ics` and
-  `.json` downloads, and the schedule as an image (PNG or SVG; whole term, one week or
-  every week) with a week table giving the exact dates of alternating and part-term classes.
+- Import (replacing or adding), classes typed by hand, questions about what the page leaves out
+  (reading week, statutory holidays, overlaps, no time, no dates, wait-listed or dropped), event
+  wording with placeholders and presets, reminder, calendar name, days left out (typed or by
+  pressing a day), turning a class off, repeat interval, the week with class details, the raw
+  file, `.ics` and `.json` downloads, and the schedule as a picture (PNG or SVG; wide or tall;
+  whole term, one week or every week) with the exact dates of alternating classes.
 - Strict CSP: no inline scripts or styles, no `style` attributes (styles go through CSSOM),
   no network connections. No third-party code, no dependencies.
 - Only a small part of the schedule is stored: per term, course code, title, CRN and
   schedule type, under `otu.schedule.v1`, so GPA Tools on the same site can create the
   courses a student is grading for (no rooms, instructors, dates, names or student
-  numbers; never the fictional sample). A checkbox in the GPA Tools panel forgets it and
+  numbers; never the fictional sample). A checkbox beside Download forgets it and
   stops saving (`otucalendar.shareGpa`); "Start over" leaves it. Also kept in localStorage:
   templates (`otucalendar.style`) and the light or dark choice every site here shares
   (`design.settings`). The schedule itself, with rooms, teachers and dates, is kept only if the

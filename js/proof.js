@@ -96,7 +96,7 @@ const OProof = (() => {
     const clean = String(input || "").split(/\r?\n/).map(l => l.split("#")[0]).join("\n")
       .replace(/([a-z]{3,9}\.?\s*\d{1,2}(?:st|nd|rd|th)?),\s*(\d{4})\b/gi, "$1 $2").replace(/\b(mon|tue|wed|thu|fri|sat|sun)([a-z]*),\s*/gi, "$1$2 ");
     return clean.split(/[,;\n]+|\s+and\s+/i).map(x => x.trim()).filter(Boolean).map(text => {
-      const ends = text.split(/\s+to\s+|\s+through\s+|\s*\.\.\s*|\s*[–—]\s*|\s+-\s+/i);
+      const ends = text.split(/\s+to\s+|\s+through\s+|\s*\.\.\s*|\s*[–—]\s*|\s+-\s+|(?<=[a-z]\.?\s*\d{1,2}(?:st|nd|rd|th)?)-(?=\s*(?:[a-z]|\d{1,2}(?:st|nd|rd|th)?$))/i);
       if (ends.length > 2) return { text, bad: "isn’t a date or a range" };
       const a = oneDate(ends[0], lo, hi), b = ends.length === 2 ? oneDate(ends[1], lo, hi, a && a.m) : a;
       if (!a || !b) return { text, bad: "isn’t a date" };

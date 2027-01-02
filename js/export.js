@@ -30,30 +30,38 @@ const Picture = (() => {
     const fill = C.c[b.color], part = !b.lecture, ink = part ? C.ink : C["on-c"];
     ops.push({ t: "rect", x, y, w, h: hh, r: 2, fill: part ? C.mix(fill, C.sheet, 0.3) : fill });
     ops.push({ t: "rect", x, y, w, h: hh, r: 2, stroke: C.edgeOf(fill), sw: 1.5, dash: b.every ? [4, 3] : null });
-    const pad = o.small ? 4 : 7, inner = w - 2 * pad, st = inner < 90 ? "ultra-condensed" : inner < 130 ? "extra-condensed" : "condensed", z = o.small ? 10 : 13.5;
-    const big = o.small ? 13 : hh < 46 ? 16 : 21, until = ` to ${P.clock(b.until)} ${P.half(b.until)}`;
-    const time = [{ text: P.clock(b.s), size: big, weight: 600, st }, { text: until, size: z - 1, st }];
+    // the widest cut of the type in which the code fits whole; only then smaller type
+    const pad = o.small || w < 90 ? 4 : 7, inner = w - 2 * pad, CUTS = ["condensed", "extra-condensed", "ultra-condensed"];
+    let z = o.small ? 11 : 13.5;
+    const st = CUTS.find(c => I.measure(b.code, z, 650, c) <= inner) || CUTS[2];
+    while (z > 7 && I.measure(b.code, z, 650, st) > inner) z -= 0.5;
+    let big = o.small ? 14 : hh < 46 ? 16 : 21;
+    while (big > 8 && I.measure(P.clock(b.s), big, 600, st) > inner) big -= 0.5;
+    while (z > 7.5 && big * 1.05 + z * 1.2 > hh - 4) { z -= 0.5; big = Math.max(z, big - 1); } // a short class still has its code
+    const line = (l, size) => ({ size, h: size * 1.2, ...l }), kind = o.small ? P.shortKind(b.kind) : b.kind;
+    const time = [{ text: P.clock(b.s), weight: 600 }, { text: ` to ${P.clock(b.until)} ${P.half(b.until)}`, size: z - 1 }];
     if (I.measureParts(time, big, 400, st) > inner) time.pop();
-    const lines = [{ parts: time, size: big, h: big * 1.05 }, { text: b.code, size: z, weight: 650, h: z * 1.2, join: ` ${b.kind}` }];
-    const one = [{ text: b.code, weight: 650 }, { text: ` ${b.kind}` }];
-    if (I.measureParts(one, z, 400, st) <= inner) lines[1] = { parts: one, size: z, h: z * 1.2 }; else lines.push({ text: b.kind, size: z, h: z * 1.2 });
-    if (b.every) lines.push({ text: b.every, size: z, h: z * 1.2 });
-    if (o.rooms && b.room) lines.push({ text: b.room, size: z, h: z * 1.2 });
-    let ty = y + 2, room = hh - 3;
-    for (const l of lines) {
+    const one = [{ text: b.code, weight: 650 }, { text: ` ${kind}` }], text = s => lines(s, inner, z, st).map(x => line({ text: I.fit(x, inner, z, 400, st) }, z));
+    const all = [{ ...line({ parts: time }, big), h: big * 1.05 }, ...(I.measureParts(one, z, 400, st) <= inner ? [line({ parts: one }, z)] : [line({ parts: [one[0]] }, z), ...text(kind)]),
+      ...(b.every ? text(b.every) : []), ...(o.rooms && b.room ? text(b.room) : [])];
+    let ty = y + 2, room = hh - 4;
+    for (const l of all) {
       if (l.h > room) break;
       ty += l.h; room -= l.h;
-      ops.push({ t: "text", x: x + pad, y: ty - l.size * 0.16, size: l.size, color: ink, st, weight: l.weight, ...(l.parts ? { parts: l.parts } : { text: I.fit(l.text, inner, l.size, l.weight || 400, st) }) });
+      ops.push({ t: "text", x: x + pad, y: ty - l.size * 0.16, size: l.size, color: ink, st, ...(l.parts ? { parts: l.parts } : { text: l.text }) });
     }
   }
   const marks = (ops, C, x, y, w, hh) => {
     for (const [a, b, i, j] of [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + hh, -1, 1], [x + w, y + hh, 1, 1]]) ops.push({ t: "path", d: `M${a + i * 5},${b + j * 20} V${b + j * 5} M${a + i * 20},${b + j * 5} H${a + i * 5}`.replace(/M(\S+),(\S+) V(\S+) M(\S+),(\S+) H(\S+)/, "M$1,$2 V$3 M$4,$5 H$6"), stroke: C.ink, sw: 1 });
   };
 
+  /** How wide each day is: a day with classes side by side gets more, as on the page. */
+  const widths = groups => groups.map(gs => Math.max(1, ...gs.map(q => (q.n > 2 ? 2 : q.n > 1 ? 1.3 : 1))));
+
   /** The proof. sheet = { start (or null for the whole term), blocks }; returns its height. */
   function proof(ops, C, x, y, w, sheet, g, o) {
     const n = g.days, groups = [...Array(n).keys()].map(d => P.groups(sheet.blocks.filter(b => b.d === d)));
-    const fr = groups.map(gs => Math.max(1, ...gs.map(q => (q.n > 2 ? 2 : q.n > 1 ? 1.3 : 1)))), sum = fr.reduce((a, b) => a + b, 0), top = o.small ? 24 : 40, H = top + (g.h1 - g.h0) * g.px + (o.small ? 4 : 8);
+    const fr = widths(groups), sum = fr.reduce((a, b) => a + b, 0), top = o.small ? 24 : 40, H = top + (g.h1 - g.h0) * g.px + (o.small ? 4 : 8);
     ops.push({ t: "rect", x, y, w, h: H, fill: C.sheet });
     let cx = x;
     const out = d => (sheet.start === null ? "" : App.V.out.get(sheet.start + d) || ""), whole = sheet.start !== null && [0, 1, 2, 3, 4].every(d => out(d) && out(d) === out(0));
@@ -62,7 +70,7 @@ const Picture = (() => {
       const cw = w * fr[d] / sum, y0 = y + top, name = o.small || cw < 110 ? P.DAYS[d].slice(0, 3) : P.DAYS[d];
       if (out(d)) {
         ops.push({ t: "path", d: I.hatch(cx, y0, cw, H - top, 9), stroke: C.hair, sw: 1 });
-        if (!whole || d === 2) labels.push([cx + cw / 2, y0 + (H - top) * 0.4, out(d)]);
+        if (!whole || d === 2) labels.push([cx + cw / 2, y0 + (H - top) * 0.4, out(d), whole ? w : cw - 6]);
       }
       if (d) ops.push({ t: "path", d: `M${cx},${y0} V${y + H}`, stroke: C.hair, sw: 1 });
       ops.push({ t: "text", x: cx + (o.small ? 4 : 8), y: y + (o.small ? 16 : 26), size: o.small ? 11 : 16, color: C.ink, parts: [{ text: name, weight: 650 }, ...(sheet.start === null ? [] : [{ text: ` ${o.small ? OC.ymd(sheet.start + d).d : P.shortDay(sheet.start + d)}`, color: C["ink-2"] }])] });
@@ -73,10 +81,10 @@ const Picture = (() => {
       cx += cw;
     });
     ops.push({ t: "path", d: `M${x},${y + top} H${x + w}`, stroke: C.ink, sw: o.small ? 1.5 : 2 });
-    for (const [lx, ly, text] of labels) {
-      const z = o.small ? 11 : 15, tw = I.measure(text, z, 650) + 14;
-      ops.push({ t: "rect", x: lx - tw / 2, y: ly - z, w: tw, h: z * 1.6, fill: C.sheet }, T(lx, ly + z * 0.18, text, z, C.ink, { weight: 650, anchor: "middle" }));
-    }
+    for (const [lx, ly, text, lw] of labels) lines(text, lw - 8, o.small ? 11 : 15).forEach((l, i) => {
+      const z = o.small ? 11 : 15, tw = I.measure(l, z, 650) + 10, y1 = ly + i * z * 1.5;
+      ops.push({ t: "rect", x: lx - tw / 2, y: y1 - z, w: tw, h: z * 1.6, fill: C.sheet }, T(lx, y1 + z * 0.18, l, z, C.ink, { weight: 650, anchor: "middle" }));
+    });
     return H;
   }
 
@@ -134,7 +142,7 @@ const Picture = (() => {
         sheets.forEach((s, i) => {
           const sx = pad + (i % per) * (sw + gap);
           ops.push(T(sx, y, `Week ${i + 1}`, 14, C.ink, { weight: 650 }));
-          rowH = proof(ops, C, sx, y + 8, sw, s, { days, h0, h1, px: 30 }, { ...o, small: true });
+          rowH = proof(ops, C, sx, y + 8, sw, s, { days, h0, h1, px: 34 }, { ...o, small: true });
           if (i % per === per - 1 || i === sheets.length - 1) y += rowH + 38;
         });
         y -= 18;
@@ -156,7 +164,8 @@ const Picture = (() => {
       const foot = tall || I.measure(WARN, 13) + I.measure(by[0], 13) > w - 40;
       return { ops, pad, y, W, foot, fh: foot ? 62 : 44, by: by[0] };
     };
-    let W = tall ? 480 : Math.max(1040, days * 190), r = draw(W);
+    const share = Math.max(...sheets.map(s => widths([...Array(days).keys()].map(d => P.groups(s.blocks.filter(b => b.d === d)))).reduce((a, b) => a + b, 0)));
+    let W = tall ? 480 : many ? 1480 : Math.max(1040, Math.round(share * 168) + 80), r = draw(W);
     if (tall) for (let i = 0; i < 40 && r.y + r.fh > W * 16 / 9; i++) { W += 24; r = draw(W); }
     const H = tall ? Math.round(W * 16 / 9) : Math.round(r.y + r.fh), fy = H - r.fh + 12;
     r.ops.push({ t: "path", d: `M${r.pad},${fy} H${W - r.pad}`, stroke: C.ink, sw: 1 });
@@ -177,9 +186,9 @@ const Picture = (() => {
     return runs;
   }
   /** Text broken into lines of a width, without cutting any of it. */
-  function lines(text, w, size) {
+  function lines(text, w, size, st) {
     const out = [""];
-    for (const word of text.split(" ")) { const t = out[out.length - 1]; if (t && I.measure(`${t} ${word}`, size) > w) out.push(word); else out[out.length - 1] = t ? `${t} ${word}` : word; }
+    for (const word of text.split(" ")) { const t = out[out.length - 1]; if (t && I.measure(`${t} ${word}`, size, 400, st) > w) out.push(word); else out[out.length - 1] = t ? `${t} ${word}` : word; }
     return out;
   }
   function table(ops, C, x, y, w, rows, tall) {

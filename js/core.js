@@ -137,15 +137,15 @@ const OC = (() => {
       const issue = (type, kind, message, more = {}) => {
         const id = `${courseTerm}|${crn || code || title}|${kind}`;
         if (!result.issues.some(x => x.type === type && x.id === id)) result.issues.push({ type, id, code: code || title, title, crn, term: courseTerm, kind, message, ...more });
+        return id;
       };
       const out = !/^\W*(web )?registered\b/.test(status) && /drop|withdr|wait[\s-]?list|cancel|delete/.test(status);
       if (out || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) {
-        const waiting = statusCode === "WL" || /wait/.test(status);
-        issue("status", courseKind, status || statusCode, { waiting });
-      }
-      if ((out || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) && !(put && put.has(result.issues[result.issues.length - 1].id))) {
-        result.warnings.push(`${lbl}: excluded registration status ${status || statusCode}.`);
-        continue;
+        const id = issue("status", courseKind, status || statusCode, { waiting: statusCode === "WL" || /wait/.test(status) });
+        if (!(put && put.has(id))) {
+          result.warnings.push(`${lbl}: excluded registration status ${status || statusCode}.`);
+          continue;
+        }
       }
       const raws = [...meetingRecords(course)];
       if (!raws.length) { result.warnings.push(`${lbl}: no meeting data found.`); issue("time", courseKind, "no meeting data found"); }
