@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -7,366 +7,42 @@
      your schedule (or anything else) over the network, even by mistake. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
 <title>OTU Calendar</title>
-<meta name="description" content="Turn your Ontario Tech course schedule into a calendar file (.ics) for Google, Apple or Outlook Calendar, with a week-by-week preview. Runs entirely in your browser; nothing is uploaded.">
+<meta name="description" content="Turn your Ontario Tech course schedule into a calendar file (.ics) for Google, Apple or Outlook Calendar, and check it week by week first. Runs entirely in your browser; nothing is uploaded.">
 <meta name="author" content="areeb">
+<link rel="canonical" href="https://areeb-ece.github.io/otucalendar/">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/mononoki-Regular.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="assets/fonts/mononoki-Bold.woff2" as="font" type="font/woff2" crossorigin>
-<!-- The look comes from the shared design system at areeb-ece.github.io/design/ (the same
-     address, so the security policy allows it): tokens.css (themes and scales), ui.css (the
-     sd- components, settings panel and night sky), fonts.css (Libre Franklin), and the
-     visitor's saved settings, shared by all four sites. css/fallback.css is a copy of what
-     this page uses from them, for when it's opened offline; the shared files load after it
-     and win. css/style.css is this page's own layout and loads last. -->
-<link rel="stylesheet" href="css/fallback.css">
-<link rel="stylesheet" href="/design/tokens.css">
-<link rel="stylesheet" href="/design/ui.css">
-<link rel="stylesheet" href="/design/fonts.css">
+<link rel="preload" href="assets/fonts/suite-serif.woff2" as="font" type="font/woff2" crossorigin>
+<!-- css/suite.css, js/theme.js, js/suite.js and js/suite-ui.js are the same files in PrereqFlow and
+     GPA Tools. css/style.css is this page's own and loads last. -->
+<link rel="stylesheet" href="css/suite.css">
 <link rel="stylesheet" href="css/style.css">
-<script src="/design/theme.js"></script>
 <script src="js/theme.js"></script>
 </head>
 <body>
-<div class="app" id="app">
-  <header class="sd-bar bar">
-    <div class="brand">
-      <div class="brandline"><h1 class="sd-wordmark">OTU<span>/</span>CALENDAR</h1><a class="by" href="https://areeb-ece.github.io/" rel="noopener noreferrer">by areeb</a></div>
-      <p class="sheetinfo" id="sheetInfo">No schedule loaded</p>
-    </div>
-    <span class="sd-grow"></span>
-    <span class="lock" title="This page cannot make network requests. Your schedule stays in this tab."><i aria-hidden="true"></i>Nothing leaves this tab</span>
-    <div class="actions" role="group" aria-label="Calendar file">
-      <button class="sd-btn sd-primary" id="btnDownload" type="button" disabled>Download .ics</button>
-      <button class="sd-btn" id="btnSaveJson" type="button" title="Save the parsed meetings as editable JSON, to reopen here later without signing in" disabled>Save .json</button>
-      <button class="sd-btn" id="btnImage" type="button" title="Save the schedule as a picture (PNG or SVG)" disabled><span class="lg">Save image</span><span class="sm">Image</span></button>
-      <button class="sd-btn" id="btnImport" type="button">Import</button>
-    </div>
-    <div class="util">
-      <button class="sd-btn sd-ghost" id="btnHome" type="button" title="Clear this schedule and go back to the start screen">Start over</button>
-      <span class="design-slot" data-design-settings></span>
-      <button class="sd-btn theme" id="btnTheme" type="button" title="Switch between the dark and light sheet" hidden>Light</button>
-    </div>
-  </header>
-
-  <div class="main" id="main">
-    <main class="stage" id="stage" data-sky>
-      <div class="stagebar">
-        <div class="sd-seg" id="viewSeg" role="radiogroup" aria-label="Preview">
-          <button type="button" role="radio" data-view="weeks" aria-checked="true">Weeks</button>
-          <button type="button" role="radio" data-view="ics" aria-checked="false">.ics file</button>
-        </div>
-        <div class="legend" id="legend" aria-label="Courses"></div>
-        <div class="weeknav" id="weekNav">
-          <button class="sd-btn sd-icon" type="button" id="wPrev" aria-label="Previous week" title="Previous week  [←]"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
-          <div class="wlabel" id="wLabel" aria-live="polite"></div>
-          <button class="sd-btn sd-icon" type="button" id="wNext" aria-label="Next week" title="Next week  [→]"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 3.5 4.5 4.5L6 12.5"/></svg></button>
-          <button class="sd-btn sd-ghost" type="button" id="wToday" title="Jump to this week  [t]">Today</button>
-        </div>
-      </div>
-      <div class="rwbar" id="rwBar" role="region" aria-label="Reading week" aria-live="polite" hidden></div>
-      <div class="chips" id="weekChips" role="tablist" aria-label="Weeks"></div>
-      <div class="viewWeeks" id="viewWeeks">
-        <div class="track" id="track" tabindex="0" aria-label="Week preview; scroll sideways to change week"></div>
-        <p class="hint" id="hint"><span class="kb"><kbd class="sd-kbd">←</kbd> <kbd class="sd-kbd">→</kbd> change week</span><span class="kb"><kbd class="sd-kbd">t</kbd> this week</span><span class="touch">Swipe to change week</span><span>Click a day's heading to skip that date</span><span>Click a class to see its calendar entry</span></p>
-      </div>
-      <div class="viewIcs" id="viewIcs" hidden>
-        <div class="icsbar"><span id="icsInfo"></span><span class="spacer"></span><button class="sd-btn sd-small" type="button" id="btnCopyIcs">Copy text</button></div>
-        <pre class="icstext" id="icsText"></pre>
-      </div>
-      <div class="pop" id="pop" hidden role="dialog" aria-label="Calendar entry"></div>
-      <div class="empty" id="empty">
-        <div class="empty-in">
-          <h2>No schedule loaded yet</h2>
-          <p>Your term shows up here week by week, exactly as the calendar file will have it.</p>
-          <div class="row">
-            <button class="sd-btn sd-primary" type="button" data-action="home">Import your schedule</button>
-            <button class="sd-btn" type="button" data-action="sample">Try the fictional sample</button>
-          </div>
-        </div>
-      </div>
-    </main>
-    <aside class="side" id="side" aria-label="Calendar settings">
-      <p class="side-empty">Import a schedule and its calendar file, dates, event text and meetings appear here to check and adjust.</p>
-
-      <section class="panel attn" id="pNotes" aria-labelledby="hNotes" hidden>
-        <h2 id="hNotes">Needs a look</h2>
-        <ul class="notes" id="notes"></ul>
-      </section>
-
-      <section class="panel" aria-labelledby="hDates">
-        <h2 id="hDates">Dates</h2>
-        <div class="dates" id="fallback" hidden>
-          <p class="sd-callout sd-warn">Some meetings have no dates on the page. Enter the first and last class dates of the term to include them.</p>
-          <div class="two">
-            <label class="sd-field"><span class="sd-label">First class</span><input class="sd-input sd-small" type="date" id="fbStart"></label>
-            <label class="sd-field"><span class="sd-label">Last class</span><input class="sd-input sd-small" type="date" id="fbEnd"></label>
-          </div>
-        </div>
-        <div class="sd-field">
-          <label class="sd-label" for="oSkip">Skip dates</label>
-          <textarea class="sd-textarea sd-mono" id="oSkip" rows="2" spellcheck="false" placeholder="e.g. 2026-10-12..2026-10-16" aria-describedby="oSkipHint oErr"></textarea>
-          <p class="sd-error" id="oErr" aria-live="polite"></p>
-          <p class="sd-hint" id="oSkipHint">Reading week and holidays aren't on your schedule page. Type dates (YYYY-MM-DD) or ranges (YYYY-MM-DD..YYYY-MM-DD), or click a day's heading in the preview. The <a href="https://registrar.ontariotechu.ca/" target="_blank" rel="noopener noreferrer">academic calendar</a> lists them.</p>
-        </div>
-      </section>
-
-      <section class="panel" id="pSummary" aria-labelledby="hFile">
-        <h2 id="hFile">Calendar file</h2>
-        <dl class="facts" id="facts"></dl>
-      </section>
-
-      <section class="panel" id="pGpa" aria-labelledby="hGpa" hidden>
-        <h2 id="hGpa">GPA Tools</h2>
-        <p class="sd-hint" id="gpaNote"></p>
-        <label class="sd-check"><input type="checkbox" id="gpaShare" checked>Keep this term's courses for GPA Tools</label>
-        <p class="sd-hint"><a id="gpaLink" href="/GPATools/">Open GPA Tools</a></p>
-      </section>
-
-      <section class="panel" aria-labelledby="hText">
-        <h2 id="hText">Event text</h2>
-        <div class="sd-seg wide" id="presetSeg" role="radiogroup" aria-label="Event text preset"></div>
-        <div class="example" id="example" aria-live="polite"></div>
-        <p class="sd-error" id="tErr" aria-live="polite"></p>
-        <details class="disc">
-          <summary>Edit title, description and location</summary>
-          <div class="disc-body">
-            <label class="sd-field"><span class="sd-label">Title</span><input class="sd-input sd-small sd-mono" id="tTitle" autocomplete="off" spellcheck="false" aria-describedby="tErr"></label>
-            <label class="sd-field"><span class="sd-label">Description</span><textarea class="sd-textarea sd-mono" id="tDesc" rows="2" spellcheck="false" aria-describedby="tErr"></textarea></label>
-            <label class="sd-field"><span class="sd-label">Location</span><input class="sd-input sd-small sd-mono" id="tLoc" autocomplete="off" spellcheck="false" placeholder="Leave empty for no location" aria-describedby="tErr"></label>
-            <div class="sd-field">
-              <span class="sd-label" id="phLabel">Placeholder</span>
-              <div class="insert">
-                <span class="sd-select sd-small"><select id="phSelect" aria-labelledby="phLabel"></select></span>
-                <button class="sd-btn" type="button" id="phInsert">Insert placeholder</button>
-              </div>
-              <p class="sd-hint">Goes in at the cursor, in the last field you clicked. Your templates are remembered in this browser.</p>
-            </div>
-          </div>
-        </details>
-      </section>
-
-      <section class="panel" aria-labelledby="hOpts">
-        <h2 id="hOpts">Reminder and calendar name</h2>
-        <label class="sd-field"><span class="sd-label">Reminder</span>
-          <span class="sd-select sd-small"><select id="oReminder">
-            <option value="">None</option><option value="0">At start</option><option value="5">5 min before</option><option value="10">10 min before</option>
-            <option value="15">15 min before</option><option value="30">30 min before</option><option value="60">1 hour before</option>
-          </select></span>
-        </label>
-        <label class="sd-field"><span class="sd-label">Calendar name</span><input class="sd-input sd-small" id="oName" autocomplete="off" value="Ontario Tech Courses"></label>
-      </section>
-
-      <section class="panel" aria-labelledby="hMeet">
-        <h2 id="hMeet">Meetings</h2>
-        <p class="sd-hint">Switch off any you don't want in the file. Set alternating labs to repeat every 2 weeks.</p>
-        <div class="meetings" id="meetings"></div>
-      </section>
-
-      <section class="panel">
-        <details class="disc">
-          <summary>Add the file to your calendar</summary>
-          <div class="disc-body">
-            <ol class="steps">
-              <li><b>Google:</b> on a computer, open <a href="https://calendar.google.com/calendar/r/settings/export" target="_blank" rel="noopener noreferrer">Settings → Import &amp; export</a>, choose the .ics, pick a calendar (a new one such as "Fall 2026" is easiest to remove later), Import.</li>
-              <li><b>Apple:</b> open the .ics; Calendar asks which calendar to add it to.</li>
-              <li><b>Outlook:</b> Calendar → Add calendar → Upload from file.</li>
-            </ol>
-            <p class="sd-hint">The file is a snapshot. If your timetable changes, delete the old course calendar and import a new file; re-importing doesn't update events.</p>
-          </div>
-        </details>
-      </section>
-    </aside>
-
-  </div>
-</div>
-
+<a class="skip b" href="#main" id="skip">Skip to content</a>
+<header class="rail">
+  <nav aria-label="Student tools"><a class="pf" href="/prereqflow/"><strong>PrereqFlow</strong></a><a class="oc" href="/otucalendar/" aria-current="page"><strong>OTU Calendar</strong></a><a class="gt" href="/GPATools/"><strong>GPA Tools</strong></a></nav>
+  <button class="sw" type="button" role="switch" aria-checked="false" aria-label="Dark"><span aria-hidden="true">Dark</span><i></i></button>
+</header>
+<nav aria-label="Steps"><ol class="steps" id="steps"></ol></nav>
+<main id="main" tabindex="-1"></main>
+<footer class="foot">Not an official Ontario Tech schedule; check yours for changes. Made by <a href="https://areeb-ece.github.io/" rel="noopener noreferrer">areeb</a>.</footer>
+<div class="bar2" id="bar" hidden></div>
+<div class="veil" id="veil" hidden><p>Let go to read it</p></div>
+<p class="sr" id="live" role="status"></p>
 <input type="file" id="fileInput" accept=".html,.htm,.mhtml,.mht,.json,.txt,text/html,application/json,text/plain,multipart/related,message/rfc822" hidden>
-
-<!-- Welcome -->
-<div class="overlay" id="welcomeDlg" hidden>
-  <div class="sd-dialog dlg welcome" role="dialog" aria-modal="true" aria-labelledby="welcomeTitle">
-    <div class="tb">
-      <h2 class="sd-wordmark" id="welcomeTitle">OTU<span>/</span>CALENDAR</h2>
-      <p class="lead">Your Ontario Tech course schedule as a calendar file (.ics) for Google, Apple or Outlook Calendar, previewed week by week before you download it.</p>
-      <p class="priv"><span class="lockdot" aria-hidden="true"></span>Runs in this tab; nothing is uploaded. <button class="sd-link" type="button" data-open="privacyDlg">How it stays private</button></p>
-    </div>
-    <div class="opts">
-      <section class="opt opt-a" aria-labelledby="optA">
-        <h3 id="optA">Upload your saved schedule page <span class="sd-tag">Recommended</span></h3>
-        <ol class="steps">
-          <li>Open <a href="https://ssp.mycampus.ca/StudentRegistrationSsb/ssb/registrationHistory/registrationHistory?mepCode=UOIT" target="_blank" rel="noopener noreferrer">My course schedule</a>, sign in and choose your term.</li>
-          <li>Open <b>Schedule Details</b> so the meeting times are on screen.</li>
-          <li>Press <kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">S</kbd> (<kbd class="sd-kbd">⌘</kbd> <kbd class="sd-kbd">S</kbd> on a Mac) and save as <b>Webpage, Complete</b> or <b>Single File</b>. Not "HTML only": that saves the page before your courses load.</li>
-          <li>Drop the file here.</li>
-        </ol>
-        <div class="sd-drop" id="wDrop">
-          <button class="sd-btn sd-primary" type="button" data-action="choose" data-autofocus>Choose saved page</button>
-          <span>or drop it here · .html, .mhtml, or a .json from a previous save</span>
-        </div>
-      </section>
-      <section class="opt" aria-labelledby="optB">
-        <h3 id="optB">Or paste the page</h3>
-        <div class="way">
-          <p><b>Paste:</b> on the Schedule Details page press <kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">A</kbd>, <kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">C</kbd>, then paste here. No file to delete afterwards.</p>
-          <button class="sd-btn" type="button" data-import-tab="paste">Paste page text</button>
-        </div>
-        <p class="sd-callout">Never type your password anywhere but the university's own sign-in page. This site never asks for it.</p>
-      </section>
-    </div>
-    <div class="resume">
-      <button class="sd-btn" type="button" data-action="sample">Try the fictional sample</button>
-      <span>Explore the preview with made-up courses first.</span>
-      <span class="spacer"></span>
-      <span>Not at Ontario Tech? <button class="sd-link" type="button" data-import-tab="manual">Enter your classes by hand</button></span>
-    </div>
-    <div class="wfoot">
-      <span class="by"><a href="https://areeb-ece.github.io/" rel="noopener noreferrer">Made by areeb</a> <i>· not an official Ontario Tech app; check your schedule for changes</i></span>
-      <a href="https://areeb-ece.github.io/otucalendar/" target="_blank" rel="noopener noreferrer">areeb-ece.github.io/otucalendar</a>
-    </div>
-  </div>
-</div>
-
-<!-- Import dialog -->
-<div class="overlay" id="importDlg" hidden>
-  <div class="sd-dialog dlg wide" role="dialog" aria-modal="true" aria-labelledby="importTitle">
-    <header><h2 id="importTitle">Import your schedule</h2><button class="sd-x" type="button" data-close aria-label="Close">×</button></header>
-    <div class="sd-tabs" role="tablist">
-      <button class="sd-tab tab" role="tab" data-tab="file" aria-selected="true" type="button">Saved page</button>
-      <button class="sd-tab tab" role="tab" data-tab="paste" aria-selected="false" type="button">Paste text</button>
-      <button class="sd-tab tab" role="tab" data-tab="manual" aria-selected="false" type="button">By hand</button>
-    </div>
-    <div class="sd-body" data-pane="file">
-      <ol class="steps">
-        <li>Open <a href="https://ssp.mycampus.ca/StudentRegistrationSsb/ssb/registrationHistory/registrationHistory?mepCode=UOIT" target="_blank" rel="noopener noreferrer">My course schedule</a> (MyOntarioTech → My course schedule / View Registration Information), sign in and choose your term.</li>
-        <li>Click <b>Schedule Details</b>. If a course's meeting times are collapsed, expand them.</li>
-        <li>Save the page: <kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">S</kbd> / <kbd class="sd-kbd">⌘</kbd> <kbd class="sd-kbd">S</kbd>. Chrome/Edge: <b>Webpage, Complete</b> or <b>Webpage, Single File</b>. Firefox: <b>Web Page, complete</b>. Safari's save formats don't keep the loaded schedule, so use Chrome, Edge or Firefox there, or the Paste tab.</li>
-        <li>Choose or drop the saved <code>.html</code> / <code>.mhtml</code> below.</li>
-      </ol>
-      <div class="sd-drop" id="dlgDrop">
-        <button class="sd-btn sd-primary" type="button" data-action="choose" data-autofocus>Choose file</button>
-        <span>or drop it here. It's read inside this tab only. The saved page also holds your name and student number: delete it once your calendar is made, and sign out of MyOntarioTech when you're done.</span>
-      </div>
-      <p class="status" id="fileStatus" aria-live="polite"></p>
-    </div>
-    <div class="sd-body" data-pane="paste" hidden>
-      <p class="help">On the <b>Schedule Details</b> page select everything (<kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">A</kbd>), copy (<kbd class="sd-kbd">Ctrl</kbd> <kbd class="sd-kbd">C</kbd>) and paste below. Pasting from the page keeps its layout, which is how meeting days are read; if days come out missing, use the saved page instead.</p>
-      <textarea class="sd-textarea sd-mono dump" id="pasteText" spellcheck="false" placeholder="Paste the Schedule Details page here…" aria-label="Pasted schedule" aria-describedby="pasteStatus"></textarea>
-      <p class="status" id="pasteStatus" aria-live="polite"></p>
-    </div>
-    <div class="sd-body" data-pane="manual" hidden>
-      <p class="help">For a schedule that isn't on Ontario Tech's pages, or a class missing from it: add each class with its days, times and first and last dates, then make the calendar. It replaces any schedule already loaded. <b>Save .json</b> afterwards keeps the list for next time.</p>
-      <form class="manual" id="manualForm" novalidate>
-        <fieldset class="sd-field mrw">
-          <legend class="sd-label">Reading week <span class="sd-hint">(optional, for every class)</span></legend>
-          <div class="two">
-            <label class="sd-field"><span class="sd-label">From</span><input class="sd-input" type="date" id="mRwFrom"></label>
-            <label class="sd-field"><span class="sd-label">To</span><input class="sd-input" type="date" id="mRwTo"></label>
-          </div>
-          <p class="help">Nothing meets that week, and a class every 2 weeks or more skips over it: one that meets in W1, with reading week in W2, next meets in W4, not W3.</p>
-        </fieldset>
-        <div class="two">
-          <label class="sd-field"><span class="sd-label">Course code</span><input class="sd-input" id="mCode" placeholder="e.g. MATH 1010U" autocomplete="off" required></label>
-          <label class="sd-field"><span class="sd-label">Course name <span class="sd-hint">(optional)</span></span><input class="sd-input" id="mTitle" placeholder="e.g. Calculus I" autocomplete="off"></label>
-        </div>
-        <div class="two">
-          <label class="sd-field"><span class="sd-label">Type</span><input class="sd-input" id="mKind" list="mKinds" value="Lecture" autocomplete="off"></label>
-          <label class="sd-field"><span class="sd-label">Room <span class="sd-hint">(optional)</span></span><input class="sd-input" id="mRoom" placeholder="e.g. SCI1350" autocomplete="off"></label>
-        </div>
-        <datalist id="mKinds"><option value="Lecture"><option value="Laboratory"><option value="Tutorial"><option value="Seminar"></datalist>
-        <fieldset class="sd-field mdays"><legend class="sd-label">Days</legend><div id="mDays"></div></fieldset>
-        <div class="two">
-          <label class="sd-field"><span class="sd-label">Starts</span><input class="sd-input" type="time" id="mStart" required></label>
-          <label class="sd-field"><span class="sd-label">Ends</span><input class="sd-input" type="time" id="mEnd" required></label>
-        </div>
-        <div class="two">
-          <label class="sd-field"><span class="sd-label">First class</span><input class="sd-input" type="date" id="mFrom" required></label>
-          <label class="sd-field"><span class="sd-label">Last class</span><input class="sd-input" type="date" id="mTo" required></label>
-        </div>
-        <div class="mrep">
-          <label class="sd-field"><span class="sd-label">Repeats</span><select class="sd-select" id="mEvery"><option value="1">every week</option><option value="2">every 2 weeks</option><option value="3">every 3 weeks</option><option value="4">every 4 weeks</option></select></label>
-          <button class="sd-btn" type="submit" id="mAdd">Add class</button>
-        </div>
-      </form>
-      <p class="status" id="manualStatus" aria-live="polite"></p>
-      <div class="mlist" id="manualList"></div>
-    </div>
-    <footer>
-      <button class="sd-btn sd-ghost" type="button" data-action="sample">Fictional sample</button>
-      <span class="spacer"></span>
-      <button class="sd-btn sd-primary" type="button" id="btnManualImport" hidden disabled>Make calendar</button>
-      <button class="sd-btn sd-primary" type="button" id="btnPasteImport" hidden>Read pasted text</button>
-    </footer>
-  </div>
-</div>
-
-<!-- Privacy -->
-<div class="overlay" id="privacyDlg" hidden>
-  <div class="sd-dialog dlg" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
-    <header><h2 id="privacyTitle">How your schedule stays private</h2><button class="sd-x" type="button" data-close aria-label="Close">×</button></header>
-    <div class="sd-body prose">
-      <p><b>No server.</b> This is a static page. Your file or pasted text is read by JavaScript in this tab and the .ics is built here too.</p>
-      <p><b>No network.</b> The page's security policy (<code>connect-src 'none'</code>) stops it from sending anything over the network, even by mistake.</p>
-      <p><b>No sign-in here.</b> You sign in only on the university's own page. This site never sees your password, cookies or session.</p>
-      <p><b>Inert parsing.</b> An uploaded page is opened as an inert document: its scripts don't run, its images and links aren't loaded, and it is never shown here. Only course codes, titles, CRNs, meeting times and rooms are read from it.</p>
-      <p><b>What stays in this browser.</b> Your timetable isn't stored: closing the tab clears the times, rooms and dates. Each term's course codes, titles, CRNs and class types are kept for GPA Tools until you untick that under "GPA Tools". Your event text templates and display settings (theme, background) are remembered in this browser; the display settings are shared with the other sites on areeb-ece.github.io.</p>
-      <p><b>Your files.</b> A saved schedule page contains your name and student number. Delete it once you're done, and sign out of MyOntarioTech.</p>
-      <p class="sd-hint">The source is on <a href="https://github.com/areeb-ece/otucalendar" target="_blank" rel="noopener noreferrer">GitHub</a>.</p>
-    </div>
-    <footer><button class="sd-btn sd-primary" type="button" data-close data-autofocus>Got it</button></footer>
-  </div>
-</div>
-
-<!-- Import report -->
-<div class="overlay" id="reportDlg" hidden>
-  <div class="sd-dialog dlg" role="dialog" aria-modal="true" aria-labelledby="reportTitle">
-    <header><h2 id="reportTitle">Import summary</h2><button class="sd-x" type="button" data-close aria-label="Close">×</button></header>
-    <div class="sd-body" id="reportBody"></div>
-    <footer><button class="sd-btn sd-ghost" type="button" id="btnReimport">Try another import</button><span class="spacer"></span><button class="sd-btn sd-primary" type="button" data-close data-autofocus>Preview calendar</button></footer>
-  </div>
-</div>
-
-<!-- Image export -->
-<div class="overlay" id="imageDlg" hidden>
-  <div class="sd-dialog dlg imgdlg" role="dialog" aria-modal="true" aria-labelledby="imageTitle">
-    <header><h2 id="imageTitle">Save the schedule as an image</h2><button class="sd-x" type="button" data-close aria-label="Close">×</button></header>
-    <div class="sd-body">
-      <div class="sd-field">
-        <span class="sd-label" id="imgScopeL">Show</span>
-        <div class="sd-seg wide" id="imgScope" role="radiogroup" aria-labelledby="imgScopeL"></div>
-        <p class="sd-hint" id="imgScopeHint"></p>
-      </div>
-      <fieldset class="imgset">
-        <legend class="sd-label">Courses</legend>
-        <div class="imgcourses" id="imgCourses"></div>
-      </fieldset>
-      <fieldset class="imgset">
-        <legend class="sd-label">Include</legend>
-        <label class="sd-check"><input type="checkbox" id="imgTitle" checked><span>Title block and course list <span class="sd-hint">(the credit line is always there)</span></span></label>
-        <label class="sd-check"><input type="checkbox" id="imgWeeks" checked>Week table: every week's dates, and the days each alternating or part-term class meets</label>
-        <label class="sd-check"><input type="checkbox" id="imgRooms" checked>Rooms on the classes</label>
-      </fieldset>
-      <div class="two">
-        <div class="sd-field"><span class="sd-label" id="imgFormatL">Format</span><div class="sd-seg" id="imgFormat" role="radiogroup" aria-labelledby="imgFormatL"></div></div>
-        <div class="sd-field"><span class="sd-label" id="imgScaleL">Resolution (PNG)</span><div class="sd-seg" id="imgScale" role="radiogroup" aria-labelledby="imgScaleL"></div></div>
-      </div>
-      <div class="sd-field"><span class="sd-label" id="imgThemeL">Sheet</span><div class="sd-seg" id="imgTheme" role="radiogroup" aria-labelledby="imgThemeL"></div></div>
-      <p class="dims" id="imgDims" aria-live="polite"></p>
-    </div>
-    <footer><span class="status" id="imgStatus" aria-live="polite"></span><span class="spacer"></span><button class="sd-btn sd-ghost" type="button" data-close>Cancel</button><button class="sd-btn sd-primary" type="button" id="imgGo" data-autofocus>Save image</button></footer>
-  </div>
-</div>
-
-<div class="dropveil" id="dropVeil" hidden><div class="sd-drop" data-over><b>Drop to import</b><span>Read in this tab; nothing is uploaded.</span></div></div>
-<div class="sd-toast toast" id="toast" role="status" hidden></div>
-
-<script src="/design/ui.js"></script>
-<script src="js/suite.js"></script>
 <script src="js/core.js"></script>
 <script src="js/importer.js"></script>
 <script src="js/sample.js"></script>
+<script src="js/proof.js"></script>
+<script src="js/suite.js"></script>
+<script src="js/suite-ui.js"></script>
+<script src="js/views.js"></script>
+<script src="js/dialogs.js"></script>
 <script src="js/image.js"></script>
-<script src="js/app.js"></script>
 <script src="js/export.js"></script>
+<script src="js/app.js"></script>
 </body>
 </html>

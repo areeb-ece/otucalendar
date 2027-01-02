@@ -113,9 +113,12 @@ const OC = (() => {
 
   function label(m) { return [m.code, m.title, m.kind].filter(Boolean).join(" · "); }
 
-  /** payload → {meetings, warnings, courseCount}. start/end are fallback day numbers. */
-  function normalize(payload, { term = "", start = null, end = null } = {}) {
-    const result = { meetings: [], warnings: [], courseCount: 0 };
+  /** payload → {meetings, warnings, issues, courseCount}. start/end are fallback day numbers.
+   * An issue is a class that isn't among the meetings, and why: "status" (wait-listed or dropped),
+   * "time" (no day or time), "dates" (no first and last class) or "bad" (can't be read). `put` holds
+   * the ids of the "status" ones to take in all the same. */
+  function normalize(payload, { term = "", start = null, end = null, put = null } = {}) {
+    const result = { meetings: [], warnings: [], issues: [], courseCount: 0 };
     const seen = new Set();
     for (const course of courseRecords(payload)) {
       const courseTerm = text(pick(course, ["term", "termCode"], term));
@@ -130,13 +133,22 @@ const OC = (() => {
       // them several ways ("Wait Listed", "Drop/Delete"). "Registered from Waitlist" is in.
       const status = text(pick(course, ["registrationStatusDescription", "statusDescription", "status"])).toLowerCase();
       const statusCode = text(pick(course, ["registrationStatus", "registrationStatusCode"])).toUpperCase();
+      const courseKind = text(pick(course, ["scheduleTypeDescription", "scheduleType", "scheduleDescription", "kind"]));
+      const issue = (type, kind, message, more = {}) => {
+        const id = `${courseTerm}|${crn || code || title}|${kind}`;
+        if (!result.issues.some(x => x.type === type && x.id === id)) result.issues.push({ type, id, code: code || title, title, crn, term: courseTerm, kind, message, ...more });
+      };
       const out = !/^\W*(web )?registered\b/.test(status) && /drop|withdr|wait[\s-]?list|cancel|delete/.test(status);
       if (out || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) {
+        const waiting = statusCode === "WL" || /wait/.test(status);
+        issue("status", courseKind, status || statusCode, { waiting });
+      }
+      if ((out || ["DD", "DW", "DC", "WL", "WD"].includes(statusCode)) && !(put && put.has(result.issues[result.issues.length - 1].id))) {
         result.warnings.push(`${lbl}: excluded registration status ${status || statusCode}.`);
         continue;
       }
       const raws = [...meetingRecords(course)];
-      if (!raws.length) result.warnings.push(`${lbl}: no meeting data found.`);
+      if (!raws.length) { result.warnings.push(`${lbl}: no meeting data found.`); issue("time", courseKind, "no meeting data found"); }
       raws.forEach((raw, i) => {
         try {
           const begin = parseTime(pick(raw, ["start_time", "beginTime"]));
@@ -174,10 +186,14 @@ const OC = (() => {
             intervalWeeks: interval, buildingCode, buildingName, room, campus,
           };
           if (breakDays) m.breakDays = breakDays;
+          if (course.hand) m.hand = String(course.hand);
           const key = JSON.stringify(m);
           if (!seen.has(key)) { seen.add(key); result.meetings.push(m); }
         } catch (e) {
           result.warnings.push(`${lbl}, meeting ${i + 1}: ${e.message}.`);
+          const kind = text(pick(raw, ["kind", "scheduleTypeDescription", "scheduleType"], courseKind || raw.meetingTypeDescription));
+          const online = /online|virtual/i.test([kind, raw.campus, raw.campusDescription, raw.location, raw.building_name, raw.buildingDescription].map(text).join(" "));
+          issue(/^no scheduled/.test(e.message) ? "time" : /^missing meeting dates/.test(e.message) ? "dates" : "bad", kind, e.message, { online, meeting: i });
         }
       });
     }

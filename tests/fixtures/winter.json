@@ -1,0 +1,197 @@
+{
+ "format": "ontario-tech-calendar-v1",
+ "note": "FICTIONAL. Made-up rooms, times and sections for the tests.",
+ "timezone": "America/Toronto",
+ "term": "202701",
+ "courses": [
+  {
+   "term": "202701",
+   "crn": "70101",
+   "code": "MATH 1020U",
+   "title": "Calculus II",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "08:10",
+     "end_time": "09:30",
+     "days": [
+      "Mon",
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1101"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70102",
+   "code": "MATH 1020U",
+   "title": "Calculus II",
+   "meetings": [
+    {
+     "kind": "Tutorial",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "12:40",
+     "end_time": "13:30",
+     "days": [
+      "Mon"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1210"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70103",
+   "code": "PHY 1020U",
+   "title": "Physics II",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "09:40",
+     "end_time": "11:00",
+     "days": [
+      "Tue",
+      "Thu"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1200"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70104",
+   "code": "PHY 1020U",
+   "title": "Physics II",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-15",
+     "end_date": "2027-04-09",
+     "start_time": "11:10",
+     "end_time": "14:00",
+     "days": [
+      "Fri"
+     ],
+     "interval_weeks": 2,
+     "building_code": "SMB",
+     "room": "2010"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70105",
+   "code": "CHEM 1800U",
+   "title": "Chemistry for Engineers",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "12:40",
+     "end_time": "14:00",
+     "days": [
+      "Mon",
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1300"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70106",
+   "code": "CHEM 1800U",
+   "title": "Chemistry for Engineers",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-22",
+     "end_date": "2027-04-09",
+     "start_time": "11:10",
+     "end_time": "14:00",
+     "days": [
+      "Fri"
+     ],
+     "interval_weeks": 2,
+     "building_code": "SMB",
+     "room": "2020"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70107",
+   "code": "ENGR 1200U",
+   "title": "Introduction to Programming for Engineers",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "14:10",
+     "end_time": "15:30",
+     "days": [
+      "Tue",
+      "Thu"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1120"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70108",
+   "code": "ENGR 1200U",
+   "title": "Introduction to Programming for Engineers",
+   "meetings": [
+    {
+     "kind": "Tutorial",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "15:40",
+     "end_time": "17:00",
+     "days": [
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1120"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70190",
+   "code": "MATH 1850U",
+   "title": "Linear Algebra for Engineers",
+   "meetings": [
+    {
+     "kind": "Online",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "TBA",
+     "end_time": "TBA",
+     "days": [],
+     "campus": "Online"
+    }
+   ]
+  }
+ ]
+}

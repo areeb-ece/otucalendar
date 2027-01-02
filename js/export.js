@@ -1,486 +1,254 @@
-/* OTU/CALENDAR image export: the schedule as a picture (PNG or SVG), like PrereqFlow's.
- * Three views: every class on one week (with the weeks each alternating or part-term class
- * meets), one week of the preview, or every week. A week table under the schedule gives the
- * dates of every week and the exact day each irregular class meets, so the picture alone
- * says when everything happens. Built from the same calendar the preview shows; uses
- * app.js's state (S) and helpers, and js/image.js to draw. */
+/* OTU Calendar, Save a picture: the schedule as a PNG or an SVG. It ends up on lock screens and in
+ * group chats, so it says whose term it is, what was left out and where it came from. Built from
+ * App.V, like the page; js/image.js draws it. */
 "use strict";
+const Picture = (() => {
+  const { $, h, dialog, field, check, download, say } = SuiteUI;
+  const P = OProof, I = OImage, SITE = "areeb-ece.github.io/otucalendar";
+  const WARN = "Not an official Ontario Tech schedule; check yours for changes.";
+  // the dialog's choices, kept for the visit
+  const O = { scope: "term", shape: "wide", theme: "", off: [], rooms: true, table: true, list: null, format: "png", scale: 3 };
 
-const IMG_SITE = "areeb-ece.github.io/otucalendar";
-// The night and paper sheets, for when the theme files can't be read (see imagePalette).
-const IMG_PALETTE = {
-  dark: { bg: "#17191E", head: "#14161A", card: "#1C1F25", ink: "#F1EDE5", ink2: "#CAC5BB", ink3: "#A29E96", ink4: "#6E6B65", rule: "#2E323B", rule2: "#23262D", grid: "rgba(241,237,229,0.03)", accent: "#A3B8F0", danger: "#EE9585", hatch: "rgba(241,237,229,0.045)", c: ["#92B1EE", "#9FD4AB", "#F0B68E", "#C4A9F2", "#EACB76", "#7DCBC4", "#EBA3C6", "#F0A391"], mix: 0.16 },
-  light: { bg: "#F6F3EC", head: "#FAF8F3", card: "#FFFFFF", ink: "#2F2D36", ink2: "#5D5967", ink3: "#6E6A76", ink4: "#B5B0B9", rule: "#DDD7CB", rule2: "#E8E3D9", grid: "rgba(47,45,54,0.035)", accent: "#4F67C6", danger: "#C2564A", hatch: "rgba(47,45,54,0.05)", c: ["#4E6BC8", "#3F8D5B", "#C5713C", "#7A58C4", "#A9831B", "#2B8A84", "#B6508A", "#C65A45"], mix: 0.11 },
-};
-// The dialog's choices; the course list resets when a different schedule is loaded.
-const IMG = { scope: "term", courses: null, scale: 3, format: "png", theme: "current" };
+  // ── colours: the page's own tokens, in light or dark ─────────────────────
+  function palette(theme) {
+    const root = document.documentElement, was = root.getAttribute("data-theme");
+    root.setAttribute("data-theme", theme);
+    const cs = getComputedStyle(root), v = k => cs.getPropertyValue("--" + k).trim();
+    const c = Object.fromEntries(["paper", "sheet", "ink", "ink-2", "hair", "edge", "on-c"].map(k => [k, v(k)]));
+    c.c = [...Array(8).keys()].map(i => v("c" + i));
+    if (was === null) root.removeAttribute("data-theme"); else root.setAttribute("data-theme", was);
+    const rgb = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16));
+    c.mix = (a, b, t) => { const q = rgb(b); return "#" + rgb(a).map((n, i) => Math.round(n * t + q[i] * (1 - t)).toString(16).padStart(2, "0")).join(""); };
+    c.edgeOf = x => (theme === "dark" ? x : c.mix(x, "#13213A", 0.5));
+    return c;
+  }
 
-// ── colours ──────────────────────────────────────────────────────────────
-/** A sheet's colours from the shared palette, read through a hidden probe element (every
- * theme is also defined on [data-theme]); "current" reads the page itself. Theme colours
- * can be color-mix() and the like, so each is turned into plain rgb() through a canvas. */
-function imagePalette(theme) {
-  const root = document.documentElement, cur = theme === "current";
-  const probe = h("div", { hidden: true });
-  if (!cur) probe.dataset.theme = theme;
-  document.body.append(probe);
-  const cs = getComputedStyle(cur ? root : probe);
-  const light = cur ? cs.colorScheme === "light" || root.dataset.scheme === "light" || root.dataset.theme === "light" : theme === "light";
-  const base = IMG_PALETTE[light ? "light" : "dark"];
-  const ctx = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
-  const plain = c => {
-    probe.style.color = "";
-    probe.style.color = c;
-    if (!probe.style.color) return "";
-    ctx.clearRect(0, 0, 1, 1);
-    ctx.fillStyle = getComputedStyle(probe).color;
-    ctx.fillRect(0, 0, 1, 1);
-    const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
-    return a === 255 ? `rgb(${r},${g},${b})` : `rgba(${r},${g},${b},${+(a / 255).toFixed(3)})`;
+  // ── blocks ───────────────────────────────────────────────────────────────
+  const T = (x, y, text, size, color, more = {}) => ({ t: "text", x, y, text, size, color, ...more });
+  /** Lines that fit a width, in order: [{ text, size, weight, st }] on a block, clipped by height. */
+  function face(ops, C, x, y, w, hh, b, o) {
+    const fill = C.c[b.color], part = !b.lecture, ink = part ? C.ink : C["on-c"];
+    ops.push({ t: "rect", x, y, w, h: hh, r: 2, fill: part ? C.mix(fill, C.sheet, 0.3) : fill });
+    ops.push({ t: "rect", x, y, w, h: hh, r: 2, stroke: C.edgeOf(fill), sw: 1.5, dash: b.every ? [4, 3] : null });
+    const pad = o.small ? 4 : 7, inner = w - 2 * pad, st = inner < 90 ? "ultra-condensed" : inner < 130 ? "extra-condensed" : "condensed", z = o.small ? 10 : 13.5;
+    const big = o.small ? 13 : hh < 46 ? 16 : 21, until = ` to ${P.clock(b.until)} ${P.half(b.until)}`;
+    const time = [{ text: P.clock(b.s), size: big, weight: 600, st }, { text: until, size: z - 1, st }];
+    if (I.measureParts(time, big, 400, st) > inner) time.pop();
+    const lines = [{ parts: time, size: big, h: big * 1.05 }, { text: b.code, size: z, weight: 650, h: z * 1.2, join: ` ${b.kind}` }];
+    const one = [{ text: b.code, weight: 650 }, { text: ` ${b.kind}` }];
+    if (I.measureParts(one, z, 400, st) <= inner) lines[1] = { parts: one, size: z, h: z * 1.2 }; else lines.push({ text: b.kind, size: z, h: z * 1.2 });
+    if (b.every) lines.push({ text: b.every, size: z, h: z * 1.2 });
+    if (o.rooms && b.room) lines.push({ text: b.room, size: z, h: z * 1.2 });
+    let ty = y + 2, room = hh - 3;
+    for (const l of lines) {
+      if (l.h > room) break;
+      ty += l.h; room -= l.h;
+      ops.push({ t: "text", x: x + pad, y: ty - l.size * 0.16, size: l.size, color: ink, st, weight: l.weight, ...(l.parts ? { parts: l.parts } : { text: I.fit(l.text, inner, l.size, l.weight || 400, st) }) });
+    }
+  }
+  const marks = (ops, C, x, y, w, hh) => {
+    for (const [a, b, i, j] of [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + hh, -1, 1], [x + w, y + hh, 1, 1]]) ops.push({ t: "path", d: `M${a + i * 5},${b + j * 20} V${b + j * 5} M${a + i * 20},${b + j * 5} H${a + i * 5}`.replace(/M(\S+),(\S+) V(\S+) M(\S+),(\S+) H(\S+)/, "M$1,$2 V$3 M$4,$5 H$6"), stroke: C.ink, sw: 1 });
   };
-  const pick = (name, fallback) => { const v = cs.getPropertyValue(name).trim(); return (v && plain(v)) || fallback; };
-  const mix = cur ? parseFloat(cs.getPropertyValue("--ev-mix")) / 100 : NaN;
-  const P = {
-    bg: pick("--sheet-2", base.bg), head: pick("--sheet", base.head), card: pick("--card", base.card),
-    ink: pick("--ink", base.ink), ink2: pick("--ink-2", base.ink2), ink3: pick("--ink-3", base.ink3), ink4: pick("--ink-4", base.ink4),
-    rule: pick("--rule", base.rule), rule2: pick("--rule-2", base.rule2), grid: pick("--grid", base.grid),
-    accent: pick("--accent", base.accent), danger: pick("--danger", base.danger), hatch: pick("--hatch", base.hatch),
-    c: base.c.map((c, i) => pick(`--c${i}`, c)), mix: mix > 0 ? mix : base.mix,
-  };
-  probe.remove();
-  return P;
-}
-const rgbOf = c => {
-  const m = /^#([0-9a-f]{6})$/i.exec(c);
-  if (m) return [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16));
-  return (String(c).match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
-};
-/** t of a over b, as the preview tints a class block with color-mix(). */
-const mixRgb = (a, b, t) => { const x = rgbOf(a), y = rgbOf(b); return `rgb(${x.map((v, i) => Math.round(v * t + y[i] * (1 - t))).join(",")})`; };
-/** A session's shade of its course colour, mixed as shadeCss() mixes it in the preview. */
-const shadeRgb = (P, ci, si) => {
-  const [p, to] = SHADES[si % SHADES.length], c = P.c[ci % 8];
-  return to ? mixRgb(c, to === "--ink" ? P.ink : P.card, p / 100) : c;
-};
 
-// ── what goes in the picture ─────────────────────────────────────────────
-const imgCodes = () => [...new Set(enabled().map(([m]) => m.code))].sort((a, b) => (S.colors.get(a) || 0) - (S.colors.get(b) || 0));
-const fullWeek = start => { const a = OC.ymd(start), b = OC.ymd(start + (S.layout && S.layout.days === 7 ? 6 : 4)); return a.m === b.m ? `${MONTHS[a.m - 1]} ${a.d}–${b.d}` : `${MONTHS[a.m - 1]} ${a.d}–${MONTHS[b.m - 1]} ${b.d}`; };
-
-function imageScopes() {
-  const w = S.weeks[S.week];
-  return [
-    { id: "term", label: "Whole term", hint: "Every class on one week. Classes that don't meet every week are lettered, and the week table says the exact dates they meet." },
-    { id: "week", label: w ? `Week ${S.week + 1}` : "This week", hint: w ? `Week ${S.week + 1} (${weekRange(w.start)}) as the preview shows it, skipped days hatched.` : "" },
-    { id: "all", label: `All ${S.weeks.length} weeks`, hint: `Each of the ${S.weeks.length} weeks as the preview shows them, side by side.` },
-  ];
-}
-
-/** The included classes (a bi-weekly lab is one meeting per date in Banner; they're one
- * class here), each with what the picture needs: its week pattern, its bi-weekly set, and a
- * letter when it doesn't meet every week. */
-function imageModel(courses) {
-  const on = enabled();
-  const cp = OC.classPatterns(on.map(([m]) => m), S.skip);
-  let n = 0;
-  const pats = cp.classes.map(p => {
-    const [m] = on[p.members[0]];
-    let title = `${m.code} · ${m.kind}`;
-    try { title = OC.renderEvent(m, S.style).title; } catch (e) { /* the template error is shown on the page */ }
-    return { m, mis: p.members.map(k => on[k][1]), p, set: p.set, title, keep: courses.has(m.code), color: S.colors.get(m.code) || 0, shade: shadeOf(m) };
-  });
-  for (const x of pats) if (x.keep && !x.p.weekly) { x.tag = String.fromCharCode(65 + n % 26) + (n >= 26 ? Math.floor(n / 26) + 1 : ""); n++; }
-  const byMeeting = new Map();
-  for (const x of pats) for (const mi of x.mis) byMeeting.set(mi, x);
-  return { weeks: cp.weeks, sets: cp.sets, pats: pats.filter(x => x.keep), byMeeting };
-}
-/** A class's note on its block: "bi-weekly · set 1", or the weeks of a part-term class. */
-const imgNote = (x, M) => !x.tag ? "" : x.set ? (M.sets > 1 ? `bi-weekly · set ${x.set}` : "bi-weekly") : OC.weekList(x.p.weeks);
-/** Set 1 striped, set 2 dotted, in the course colour, as the preview draws them. */
-function drawSetPattern(ops, x, y, w, h, set, color, a = 0.45) {
-  if (set === 1) ops.push({ t: "path", d: OImage.hatch(x, y, w, h, 7), stroke: color, sw: 1.4, a });
-  else if (set === 2) ops.push({ t: "path", d: OImage.dots(x, y, w, h, 6), stroke: color, sw: 2.6, a: Math.min(1, a + 0.15) });
-}
-
-// ── drawing ──────────────────────────────────────────────────────────────
-const PAD = 24;
-
-/** One week sheet: hour gutter, day headers and the class blocks. Returns its height. */
-function drawWeekSheet(ops, P, x0, y0, g) {
-  const { days, dayW, hour, h0, h1, gut } = g;
-  const headH = g.start === null ? 30 : 40, bodyH = (h1 - h0) * hour, w = gut + days * dayW, H = headH + bodyH;
-  ops.push({ t: "rect", x: x0, y: y0, w, h: H, r: 10, fill: P.head });
-  // skipped days: the preview's hatch, under everything else
-  for (let d = 0; d < days; d++) {
-    if (g.start === null || !S.skip.has(g.start + d)) continue;
-    const cx = x0 + gut + d * dayW;
-    ops.push({ t: "path", d: OImage.hatch(cx, y0 + headH, dayW, bodyH, 9), stroke: P.hatch, sw: 3 });
-    ops.push({ t: "text", x: cx + dayW / 2, y: y0 + headH + 16, text: "Skipped", size: 10.5, weight: 600, color: P.ink2, anchor: "middle" });
-  }
-  for (let hr = h0; hr <= h1; hr++) {
-    const y = y0 + headH + (hr - h0) * hour;
-    if (hr > h0 && hr < h1) {
-      ops.push({ t: "path", d: `M${x0 + gut},${y} H${x0 + w}`, stroke: P.rule2, sw: 1 });
-      ops.push({ t: "text", x: x0 + gut - 7, y: y + 3.5, text: `${hr % 12 || 12}${hr < 12 ? "a" : "p"}`, size: 10, color: P.ink3, anchor: "end", mono: true });
-    }
-    if (hr < h1) ops.push({ t: "path", d: `M${x0 + gut},${y + hour / 2} H${x0 + w}`, stroke: P.grid, sw: 1 });
-  }
-  ops.push({ t: "path", d: `M${x0},${y0 + headH} H${x0 + w}`, stroke: P.rule, sw: 1 });
-  for (let d = 0; d < days; d++) {
-    const cx = x0 + gut + d * dayW;
-    ops.push({ t: "path", d: `M${cx},${y0} V${y0 + H}`, stroke: P.rule2, sw: 1 });
-    ops.push({ t: "text", x: cx + 8, y: y0 + 18, text: DAYS[d], size: 12, weight: 600, color: P.ink });
-    if (g.start !== null) {
-      const day = g.start + d, skipped = S.skip.has(day);
-      ops.push({ t: "text", x: cx + 8, y: y0 + 32, text: OImage.fit(skipped ? `${dayShort(day)} · skipped` : dayShort(day), dayW - 14, 10, 400, true), size: 10, color: skipped ? P.ink2 : P.ink3, mono: true });
-    }
-  }
-  for (let d = 0; d < days; d++) {
-    const col = g.blocks.filter(b => b.d === d);
-    layoutDay(col).forEach(b => {
-      const cw = dayW / b.n;
-      const bx = x0 + gut + d * dayW + b.c * cw + 3, bw = cw - 6;
-      const by = y0 + headH + (b.s - h0 * 60) / 60 * hour + 1, bh = Math.max(16, (b.e - b.s) / 60 * hour - 2);
-      drawBlock(ops, P, bx, by, bw, bh, b, g);
-    });
-  }
-  const allSkipped = g.start !== null && [...Array(days).keys()].every(d => S.skip.has(g.start + d));
-  if (!g.blocks.length && !allSkipped) ops.push({ t: "text", x: x0 + gut + 10, y: y0 + headH + 38, text: g.empty || "No classes this week.", size: 11, color: P.ink3 });
-  ops.push({ t: "rect", x: x0, y: y0, w, h: H, r: 10, stroke: P.rule2, sw: 1 });
-  return H;
-}
-
-// A class block as the preview draws it: tinted by its session's shade of the course colour,
-// with a 3px edge in that shade.
-function drawBlock(ops, P, x, y, w, h, b, g) {
-  const c = shadeRgb(P, b.color, b.shade);
-  ops.push({ t: "rect", x, y, w, h, r: 5, fill: mixRgb(c, P.card, P.mix) });
-  if (b.set) drawSetPattern(ops, x + 3, y + 1, w - 4, h - 2, b.set, c);
-  ops.push({ t: "rect", x, y, w, h, r: 5, stroke: c, sw: 1, a: 0.5 });
-  ops.push({ t: "rect", x, y, w: 3, h, r: 1.5, fill: c });
-  const small = g.small, pad = 7, inner = w - pad - 5;
-  let tagW = 0;
-  if (b.tag) { // the letter that finds this class in the week table
-    tagW = OImage.measure(b.tag, small ? 9 : 10, 700, true) + 9;
-    ops.push({ t: "rect", x: x + w - tagW - 3, y: y + 3, w: tagW, h: small ? 12 : 14, r: 3.5, fill: c, a: 0.3 });
-    ops.push({ t: "text", x: x + w - 3 - tagW / 2, y: y + (small ? 12.5 : 13.5), text: b.tag, size: small ? 9 : 10, weight: 700, color: P.ink, anchor: "middle", mono: true });
-  }
-  // Lines in order of importance; whichever fit are drawn, in reading order.
-  const ts = small ? 10 : 11.5, ss = small ? 9 : 10.5, lh = ts + 3, sh = ss + 3.5;
-  const title = OImage.wrap(b.title, inner - (tagW ? tagW + 2 : 0), ts, 600, 2);
-  const cand = [
-    { k: 0, pr: 0, h: lh, text: title[0], size: ts, weight: 600, color: P.ink, cut: tagW },
-    { k: 1, pr: 3, h: lh, text: title[1], size: ts, weight: 600, color: P.ink },
-    { k: 2, pr: 1, h: sh, text: b.time, size: ss, color: P.ink2, mono: true },
-    { k: 3, pr: 2, h: sh, text: b.note, size: ss, color: P.ink2 },
-    { k: 4, pr: 4, h: sh, text: b.room, size: ss, color: P.ink2 },
-  ].filter(l => l.text);
-  let room = h - 5;
-  const shown = [];
-  for (const l of [...cand].sort((p, q) => p.pr - q.pr)) if (l.h <= room) { shown.push(l); room -= l.h; }
-  const first = shown.find(l => l.k === 0);
-  if (first && title[1] && !shown.some(l => l.k === 1)) first.text = OImage.fit(title.join(" "), inner - (tagW ? tagW + 2 : 0), ts, 600);
-  let ty = y + 3;
-  for (const l of shown.sort((p, q) => p.k - q.k)) {
-    ty += l.h;
-    const text = l.k > 1 ? OImage.fit(l.text, inner, l.size, l.weight || 400, l.mono) : l.text;
-    ops.push({ t: "text", x: x + pad, y: ty - 3, text, size: l.size, weight: l.weight, color: l.color, mono: l.mono });
-  }
-}
-
-/** The week table: each week's dates, then a row per lettered class with the day of the
- * month it meets that week, and a row of skipped dates. Returns its height. */
-function drawWeekTable(ops, P, x0, y0, W, M, hiWeek) {
-  const rows = M.pats.filter(x => x.tag);
-  const skipDays = M.weeks.map(w => [...Array(7).keys()].map(d => w + d).filter(d => S.skip.has(d) && OC.weekday(d) < (S.layout ? S.layout.days : 5)));
-  const anySkip = skipDays.some(s => s.length);
-  const label = x => `${x.m.code} ${OC.valuesFor(x.m).TypeShort} · ${x.m.days.map(d => DAYS[d]).join("/")} ${timeRange(x.m.startTime, x.m.endTime)}`;
-  const labelW = Math.round(Math.min(W * 0.34, Math.max(170, ...rows.map(x => OImage.measure(label(x), 10.5) + 46))));
-  const perRow = Math.max(1, Math.min(M.weeks.length, Math.floor((W - labelW) / 48)));
-  const chunks = [];
-  for (let i = 0; i < M.weeks.length; i += perRow) chunks.push([i, Math.min(M.weeks.length, i + perRow)]);
-  const cellW = Math.min(96, (W - labelW) / Math.min(perRow, M.weeks.length));
-  const headH = 50, rowH = 21;
-  let y = y0;
-  ops.push({ t: "text", x: x0, y: y + 12, text: "WEEKS", size: 10.5, weight: 700, color: P.ink3, ls: 1.4 });
-  ops.push({ t: "text", x: x0 + OImage.measure("WEEKS", 10.5, 700) + 24, y: y + 12, text: rows.length
-    ? "Day numbers are the dates each lettered class meets that week. Classes without a letter meet every week."
-    : `Every class meets every week, W1–W${M.weeks.length}.`, size: 11, color: P.ink2 });
-  y += 22;
-  const rwi = S.readingWeek === null ? -1 : M.weeks.indexOf(S.readingWeek);
-  if (M.sets || rwi >= 0) { // the key: a swatch per bi-weekly set and the weeks it meets, and reading week
-    let kx = x0;
-    for (let set = 1; set <= M.sets; set++) {
-      const weeks = [...new Set(rows.filter(x => x.set === set).flatMap(x => x.p.weeks))];
-      const text = `${M.sets > 1 ? `Bi-weekly set ${set}` : "Bi-weekly"}: ${OC.weekNames(weeks)}`;
-      ops.push({ t: "rect", x: kx, y: y + 1, w: 22, h: 14, r: 3, fill: P.card });
-      drawSetPattern(ops, kx + 1, y + 2, 20, 12, set, P.ink3, 0.8);
-      ops.push({ t: "rect", x: kx, y: y + 1, w: 22, h: 14, r: 3, stroke: P.rule, sw: 1 });
-      ops.push({ t: "text", x: kx + 30, y: y + 12, text, size: 11, color: P.ink2 });
-      kx += 30 + OImage.measure(text, 11) + 26;
-    }
-    if (rwi >= 0) {
-      const text = `Reading week: W${rwi + 1}, ${fullWeek(S.readingWeek)} (no classes)`;
-      ops.push({ t: "rect", x: kx, y: y + 1, w: 22, h: 14, r: 3, fill: P.accent, a: 0.18 });
-      ops.push({ t: "rect", x: kx, y: y + 1, w: 22, h: 14, r: 3, stroke: P.accent, sw: 1, dash: [3, 2] });
-      ops.push({ t: "text", x: kx + 30, y: y + 12, text, size: 11, color: P.ink2 });
-    }
-    y += 22;
-  }
-  for (const [a, b] of chunks) {
-    const n = b - a, tableH = headH + (rows.length + (anySkip ? 1 : 0)) * rowH;
-    ops.push({ t: "rect", x: x0, y, w: labelW + n * cellW, h: tableH, r: 8, fill: P.head });
-    for (let i = a; i < b; i++) {
-      const cx = x0 + labelW + (i - a) * cellW;
-      if (i === hiWeek) ops.push({ t: "rect", x: cx, y, w: cellW, h: tableH, fill: P.accent, a: 0.12 });
-      if (M.weeks[i] === S.readingWeek) ops.push({ t: "rect", x: cx + 1, y: y + 1, w: cellW - 2, h: tableH - 2, r: 4, stroke: P.accent, sw: 1, dash: [3, 2] });
-      ops.push({ t: "path", d: `M${cx},${y} V${y + tableH}`, stroke: P.rule2, sw: 1 });
-      ops.push({ t: "text", x: cx + 7, y: y + 16, text: `W${i + 1}`, size: 11.5, weight: 700, color: i === hiWeek ? P.accent : P.ink, mono: true });
-      // "Sep 28" over "–Oct 2", or "Sep 7" over "–11": the week's first and last class day
-      const [from, to] = fullWeek(M.weeks[i]).split("–");
-      ops.push({ t: "text", x: cx + 7, y: y + 31, text: from, size: 10, color: P.ink3, mono: true });
-      ops.push({ t: "text", x: cx + 7, y: y + 43, text: "–" + to, size: 10, color: P.ink3, mono: true });
-    }
-    ops.push({ t: "path", d: `M${x0},${y + headH} H${x0 + labelW + n * cellW}`, stroke: P.rule, sw: 1 });
-    ops.push({ t: "text", x: x0 + 10, y: y + 16, text: "Week", size: 10.5, weight: 600, color: P.ink2 });
-    ops.push({ t: "text", x: x0 + 10, y: y + 31, text: "Monday to " + (S.layout && S.layout.days === 7 ? "Sunday" : "Friday"), size: 10.5, color: P.ink3 });
-    let ry = y + headH;
-    for (const x of rows) {
-      const c = shadeRgb(P, x.color, x.shade);
-      ops.push({ t: "rect", x: x0 + 8, y: ry + 4, w: 20, h: 14, r: 3.5, fill: c, a: 0.3 });
-      if (x.set) drawSetPattern(ops, x0 + 9, ry + 5, 18, 12, x.set, c, 0.6);
-      ops.push({ t: "text", x: x0 + 18, y: ry + 15, text: x.tag, size: 10, weight: 700, color: P.ink, anchor: "middle", mono: true });
-      ops.push({ t: "text", x: x0 + 34, y: ry + 15, text: OImage.fit(label(x), labelW - 42, 10.5), size: 10.5, color: P.ink2 });
-      for (let i = a; i < b; i++) {
-        const cx = x0 + labelW + (i - a) * cellW;
-        const met = x.p.days[i].map(d => ({ d, skip: false })).concat(x.p.skipped[i].map(d => ({ d, skip: true }))).sort((p, q) => p.d - q.d);
-        // the day of the month of each meeting that week; a skipped one struck through
-        const parts = [];
-        for (const { d, skip } of met) {
-          const next = [...parts, ...(parts.length ? [{ text: " " }] : []), skip ? { text: String(OC.ymd(d).d), color: P.danger, strike: P.danger } : { text: String(OC.ymd(d).d), weight: 700 }];
-          if (OImage.measureParts(next, 10.5, 400, true) > cellW - 10) break;
-          parts.splice(0, parts.length, ...next);
-        }
-        if (parts.length) ops.push({ t: "text", x: cx + 7, y: ry + 15, parts, size: 10.5, color: P.ink, mono: true });
+  /** The proof. sheet = { start (or null for the whole term), blocks }; returns its height. */
+  function proof(ops, C, x, y, w, sheet, g, o) {
+    const n = g.days, groups = [...Array(n).keys()].map(d => P.groups(sheet.blocks.filter(b => b.d === d)));
+    const fr = groups.map(gs => Math.max(1, ...gs.map(q => (q.n > 2 ? 2 : q.n > 1 ? 1.3 : 1)))), sum = fr.reduce((a, b) => a + b, 0), top = o.small ? 24 : 40, H = top + (g.h1 - g.h0) * g.px + (o.small ? 4 : 8);
+    ops.push({ t: "rect", x, y, w, h: H, fill: C.sheet });
+    let cx = x;
+    const out = d => (sheet.start === null ? "" : App.V.out.get(sheet.start + d) || ""), whole = sheet.start !== null && [0, 1, 2, 3, 4].every(d => out(d) && out(d) === out(0));
+    const labels = [];
+    groups.forEach((gs, d) => {
+      const cw = w * fr[d] / sum, y0 = y + top, name = o.small || cw < 110 ? P.DAYS[d].slice(0, 3) : P.DAYS[d];
+      if (out(d)) {
+        ops.push({ t: "path", d: I.hatch(cx, y0, cw, H - top, 9), stroke: C.hair, sw: 1 });
+        if (!whole || d === 2) labels.push([cx + cw / 2, y0 + (H - top) * 0.4, out(d)]);
       }
-      ops.push({ t: "path", d: `M${x0},${ry + rowH} H${x0 + labelW + n * cellW}`, stroke: P.rule2, sw: 1 });
-      ry += rowH;
-    }
-    if (anySkip) {
-      ops.push({ t: "text", x: x0 + 10, y: ry + 15, text: "Skipped (no classes)", size: 10.5, weight: 600, color: P.danger });
-      for (let i = a; i < b; i++) {
-        const s = skipDays[i];
-        if (!s.length) continue;
-        const cx = x0 + labelW + (i - a) * cellW;
-        if (M.weeks[i] === S.readingWeek) { ops.push({ t: "text", x: cx + 7, y: ry + 15, text: OImage.fit("reading", cellW - 10, 10.5, 600), size: 10.5, weight: 600, color: P.accent }); continue; }
-        const first = OC.ymd(s[0]).d, last = OC.ymd(s[s.length - 1]).d;
-        const t = s.length === 1 ? String(first) : s.every((d, k) => !k || d === s[k - 1] + 1) ? `${first}–${last}` : s.map(d => OC.ymd(d).d).join(" ");
-        ops.push({ t: "text", x: cx + 7, y: ry + 15, text: OImage.fit(t, cellW - 10, 10.5, 400, true), size: 10.5, color: P.danger, mono: true });
+      if (d) ops.push({ t: "path", d: `M${cx},${y0} V${y + H}`, stroke: C.hair, sw: 1 });
+      ops.push({ t: "text", x: cx + (o.small ? 4 : 8), y: y + (o.small ? 16 : 26), size: o.small ? 11 : 16, color: C.ink, parts: [{ text: name, weight: 650 }, ...(sheet.start === null ? [] : [{ text: ` ${o.small ? OC.ymd(sheet.start + d).d : P.shortDay(sheet.start + d)}`, color: C["ink-2"] }])] });
+      for (const q of gs) for (const b of q.list) {
+        const bw = cw / q.n;
+        face(ops, C, cx + q.at.get(b) * bw + 2, y0 + (b.s / 60 - g.h0) * g.px, bw - 4, (b.e - b.s) / 60 * g.px - 2, b, o);
       }
-      ry += rowH;
-    }
-    ops.push({ t: "rect", x: x0, y, w: labelW + n * cellW, h: tableH, r: 8, stroke: P.rule2, sw: 1 });
-    y += tableH + 12;
-  }
-  return y - y0;
-}
-
-/** layout + options → drawing operations (see js/image.js). */
-function buildImageSpec(o) {
-  const P = imagePalette(o.theme);
-  const M = imageModel(o.courses);
-  if (!M.pats.length) throw new Error("Pick at least one course.");
-  const termDays = M.pats.some(x => x.m.days.some(d => d >= 5)) ? 7 : 5;
-  const block = (x, s, e, extra) => ({ s, e, color: x.color, shade: x.shade, tag: x.tag, set: x.set, title: x.title, time: timeRange(s % 1440, e % 1440 || 1440), room: o.rooms ? x.p.rooms.join(" / ") : "", note: imgNote(x, M), ...extra });
-  // the sheets to draw, each with its blocks
-  let sheets;
-  if (o.scope === "term") {
-    sheets = [{ start: null, blocks: M.pats.flatMap(x => x.m.days.filter(d => d < termDays).map(d => block(x, x.m.startTime, x.m.endTime < x.m.startTime ? 1440 : x.m.endTime, { d }))) }];
-  } else {
-    const list = o.scope === "week" ? [S.week] : S.weeks.map((_, i) => i);
-    sheets = list.map(i => ({
-      index: i, start: S.weeks[i].start,
-      blocks: S.weeks[i].events.map(e => ({ e, x: M.byMeeting.get(e.mi) })).filter(({ x }) => x && x.keep)
-        .map(({ e, x }) => block(x, e.s, e.e, { d: OC.weekday(e.day), title: e.summary || x.title, room: o.rooms ? e.location || (e.description || "").split("\n")[0] : "" })),
-    }));
-  }
-  const days = o.scope === "term" ? termDays : S.layout.days;
-  const all = sheets.flatMap(s => s.blocks);
-  let h0 = 8, h1 = 18;
-  if (all.length) {
-    h0 = Math.floor(Math.min(...all.map(b => b.s)) / 60);
-    h1 = Math.ceil(Math.max(...all.map(b => b.e)) / 60);
-    if (h1 - h0 < 6) h1 = Math.min(24, h0 + 6);
-    if (h1 - h0 < 6) h0 = Math.max(0, h1 - 6);
-  }
-  const many = sheets.length > 1;
-  const g = many
-    ? { days, dayW: days === 7 ? 88 : 108, hour: 38, gut: 34, h0, h1, small: true }
-    : { days, dayW: days === 7 ? 142 : 176, hour: 54, gut: 46, h0, h1, small: false };
-  const sheetW = g.gut + days * g.dayW, gap = 22;
-  const perRow = many ? (days === 7 ? 2 : 3) : 1;
-  const W = Math.max(760, 2 * PAD + perRow * sheetW + (perRow - 1) * gap);
-  const ops = [], codes = imgCodes().filter(c => o.courses.has(c));
-
-  // title block and the course list
-  let y = 0;
-  const titleOps = [];
-  if (o.title) {
-    const titles = new Map(M.pats.map(x => [x.m.code, x.m.title]));
-    // the course list wraps under the title: a swatch per session (its shade), code, name
-    const items = codes.map(code => {
-      const shades = [...new Set(M.pats.filter(x => x.m.code === code).map(x => x.shade))].sort((a, b) => a - b);
-      return { code, name: titles.get(code) || "", color: S.colors.get(code) || 0, shades, sw: shades.length > 1 ? shades.length * 11 - 2 : 16 };
+      cx += cw;
     });
-    const lines = [[]];
-    let lx = PAD;
-    for (const it of items) {
-      const w = it.sw + 10 + OImage.measure(it.code, 11.5, 700, true) + 8 + Math.min(220, OImage.measure(it.name, 11.5)) + 22;
-      if (lx + w > W - PAD && lines[lines.length - 1].length) { lines.push([]); lx = PAD; }
-      lines[lines.length - 1].push({ ...it, x: lx }); lx += w;
+    ops.push({ t: "path", d: `M${x},${y + top} H${x + w}`, stroke: C.ink, sw: o.small ? 1.5 : 2 });
+    for (const [lx, ly, text] of labels) {
+      const z = o.small ? 11 : 15, tw = I.measure(text, z, 650) + 14;
+      ops.push({ t: "rect", x: lx - tw / 2, y: ly - z, w: tw, h: z * 1.6, fill: C.sheet }, T(lx, ly + z * 0.18, text, z, C.ink, { weight: 650, anchor: "middle" }));
     }
-    const titleH = 88 + lines.length * 20 + 8;
-    titleOps.push({ t: "rect", x: 0, y: 0, w: W, h: titleH, fill: P.head });
-    titleOps.push({ t: "path", d: `M0,${titleH - 1} H${W}`, stroke: P.ink, sw: 2 });
-    titleOps.push({ t: "text", x: PAD, y: 34, size: 19, weight: 700, color: P.ink, ls: 3, mono: true, parts: [{ text: "OTU" }, { text: "/", weight: 400, color: P.accent }, { text: "CALENDAR" }] });
-    const term = termName(S.term) || S.term || "Term unknown";
-    const w = S.weeks[S.week];
-    const what = o.scope === "term" ? "every class on one week" : o.scope === "week" ? `week ${S.week + 1} · ${weekRange(w.start)}` : "every week";
-    titleOps.push({ t: "text", x: PAD, y: 57, text: `${term} · ${what}`, size: 13, weight: 600, color: P.ink2 });
-    const meta = `${plural(codes.length, "course")} · Toronto time`;
-    titleOps.push({ t: "text", x: PAD, y: 76, text: OImage.fit(meta, W - 2 * PAD - 230, 11.5), size: 11.5, color: P.ink3 });
-    lines.forEach((line, li) => {
-      const ly = 88 + li * 20 + 14;
-      for (const it of line) {
-        const sw = it.shades.length > 1 ? 9 : 16;
-        it.shades.forEach((si, j) => {
-          const c = shadeRgb(P, it.color, si), sx = it.x + j * 11;
-          titleOps.push({ t: "rect", x: sx, y: ly - 9, w: sw, h: 11, r: 2, fill: mixRgb(c, P.card, P.mix) });
-          titleOps.push({ t: "rect", x: sx, y: ly - 9, w: 3, h: 11, r: 1, fill: c });
-          titleOps.push({ t: "rect", x: sx, y: ly - 9, w: sw, h: 11, r: 2, stroke: c, sw: 1, a: 0.55 });
+    return H;
+  }
+
+  /** The day list, for the tall picture. Returns where it ends. */
+  function dayList(ops, C, x, y, w, sheet, g, o) {
+    for (let d = 0; d < g.days; d++) {
+      const blocks = sheet.blocks.filter(b => b.d === d).sort((a, b) => a.s - b.s || a.e - b.e), out = sheet.start === null ? "" : App.V.out.get(sheet.start + d) || "";
+      if (!blocks.length && !out && (sheet.start === null || d > 4)) continue;
+      ops.push({ t: "text", x, y: y + 16, size: 15, color: C.ink, parts: [{ text: P.DAYS[d], weight: 650 }, ...(sheet.start === null ? [] : [{ text: ` ${P.monthDay(sheet.start + d)}` }]), ...(blocks.length ? [] : [{ text: out ? `: ${out === "Left out" ? "left out" : out}` : ": no classes", color: C["ink-2"] }])] });
+      y += 23;
+      for (const b of blocks) {
+        const fill = C.c[b.color], ink = b.lecture ? C["on-c"] : C.ink, two = (o.rooms && b.room) || b.every, hh = two ? 43 : 34;
+        ops.push({ t: "rect", x, y, w, h: hh, r: 2, fill: b.lecture ? fill : C.mix(fill, C.sheet, 0.3) }, { t: "rect", x, y, w, h: hh, r: 2, stroke: C.edgeOf(fill), sw: 1.5, dash: b.every ? [4, 3] : null });
+        ops.push(T(x + 9, y + 21, P.clock(b.s), 20, ink, { weight: 600 }), T(x + 9, y + 34, `to ${P.clock(b.until)} ${P.half(b.until)}`, 11, ink));
+        ops.push({ t: "text", x: x + 92, y: y + (two ? 18 : 22), size: 14, color: ink, parts: [{ text: b.code, weight: 650 }, { text: ` ${b.kind}` }] });
+        if (two) ops.push(T(x + 92, y + 34, I.fit([b.every, o.rooms && b.room].filter(Boolean).join(", "), w - 100, 13), 13, ink));
+        y += hh + 5;
+      }
+      y += 9;
+    }
+    return y - 9;
+  }
+
+  // ── what goes in it ──────────────────────────────────────────────────────
+  const scopes = () => [["term", "Whole term"], ["week", `Week ${App.week + 1}`], ["all", `All ${App.V.weeks.length} weeks`]];
+  const onCodes = () => App.V.codes.filter(c => App.V.classes.some(x => x.on && x.m.code === c));
+  const listed = o => (o.list === null ? o.scope !== "week" : o.list);
+  function spec(o) {
+    const V = App.V, C = palette(o.theme || (SuiteTheme.isDark() ? "dark" : "light"));
+    const codes = onCodes().filter(c => !o.off.includes(c));
+    if (!codes.length) throw new Error("Tick at least one course.");
+    const mine = V.classes.filter(c => c.on && codes.includes(c.m.code)), byId = new Map(mine.map(c => [c.id, c]));
+    const base = c => ({ code: c.m.code, color: c.color, lecture: /^lec/i.test(P.kindOf(c.m)), kind: P.kindOf(c.m) });
+    const term = { start: null, blocks: mine.flatMap(c => c.m.days.map(d => ({ ...base(c), d, s: c.m.startTime, e: c.m.endTime < c.m.startTime ? 1440 : c.m.endTime, until: c.m.endTime,
+      every: c.every > 1 ? `every ${c.every} weeks from ${P.shortDay(c.dates.find(n => OC.weekday(n) === d && !V.out.has(n)) ?? c.first)}` : c.everyText || (c.pattern ? c.pattern : ""), room: c.rooms.join(" / ") }))) };
+    const wk = w => ({ start: w.start, blocks: w.events.filter(e => byId.has(e.id)).map(e => ({ ...base(byId.get(e.id)), d: OC.weekday(e.day), s: e.s, e: e.e, until: e.until, every: byId.get(e.id).everyText, room: Views.roomOf(e.m) })) });
+    const sheets = o.scope === "term" ? [term] : o.scope === "week" ? [wk(V.weeks[App.week])] : V.weeks.map(wk);
+    const all = sheets.flatMap(s => s.blocks), days = Math.max(5, ...term.blocks.map(b => b.d + 1));
+    const h0 = all.length ? Math.floor(Math.min(...all.map(b => b.s)) / 60) : 8, h1 = all.length ? Math.max(h0 + 4, Math.ceil(Math.max(...all.map(b => b.e)) / 60)) : 17;
+    const tall = o.shape === "tall" && o.scope !== "all", many = o.scope === "all";
+    const evs = V.events.filter(e => byId.has(e.id)), w0 = V.weeks[App.week], yr = a => OC.ymd(a).y;
+    const title = V.termName || "My classes";
+    const sub = o.scope === "week" ? `Week ${App.week + 1}, ${P.range(w0.start, w0.start + days - 1)}` : evs.length ? `${P.monthDay(evs[0].day)} to ${P.monthDay(evs[evs.length - 1].day)}${V.termName ? "" : `, ${yr(evs[0].day)}`}` : "";
+
+    const draw = W => {
+      const ops = [], pad = tall ? 24 : 40, w = W - 2 * pad;
+      let y = tall ? 52 : 62;
+      ops.push(T(pad, y, title, 34, C.ink, { weight: 650 }));
+      y += 26;
+      if (sub) ops.push(T(pad, y, sub, 17, C["ink-2"]));
+      y += tall ? 20 : 40;
+      if (many) {
+        const per = days > 5 ? 2 : 3, gap = 24, sw = (w - gap * (per - 1)) / per;
+        let rowH = 0;
+        sheets.forEach((s, i) => {
+          const sx = pad + (i % per) * (sw + gap);
+          ops.push(T(sx, y, `Week ${i + 1}`, 14, C.ink, { weight: 650 }));
+          rowH = proof(ops, C, sx, y + 8, sw, s, { days, h0, h1, px: 30 }, { ...o, small: true });
+          if (i % per === per - 1 || i === sheets.length - 1) y += rowH + 38;
         });
-        titleOps.push({ t: "text", x: it.x + it.sw + 8, y: ly, size: 11.5, color: P.ink2, parts: [{ text: it.code, weight: 700, color: P.ink, mono: true }, { text: "  " + OImage.fit(it.name, 220, 11.5) }] });
+        y -= 18;
+      } else if (tall) y = dayList(ops, C, pad, y, w, sheets[0], { days }, o);
+      else { const H = proof(ops, C, pad, y, w, sheets[0], { days, h0, h1, px: 57 }, o); marks(ops, C, pad, y, w, H); y += H + 24; }
+
+      // dates: one row per class that doesn't meet every week, one for what was left out
+      if (o.table && o.scope === "term") {
+        const rows = mine.filter(c => c.everyText && c.dates.length > 1).map(c => [`${c.m.code} ${P.kindOf(c.m)}`, byMonth(c.dates.filter(n => !V.out.has(n)))]);
+        const gone = outRuns().map(([a, z, why]) => `${why === "Left out" ? "" : why + ", "}${P.range(a, z)}`);
+        if (gone.length) rows.push(["No classes", gone.join("; ")]);
+        if (rows.length) y = table(ops, C, pad, y + 18, w, rows, tall);
       }
+      if (listed(o)) {
+        const names = codes.map(c => [c, (mine.find(x => x.m.code === c).m.title || "").replace(c, "").trim()]);
+        y = courses(ops, C, pad, y + 22, w, names, tall);
+      }
+      const by = [`Made by areeb, ${SITE}`];
+      const foot = tall || I.measure(WARN, 13) + I.measure(by[0], 13) > w - 40;
+      return { ops, pad, y, W, foot, fh: foot ? 62 : 44, by: by[0] };
+    };
+    let W = tall ? 480 : Math.max(1040, days * 190), r = draw(W);
+    if (tall) for (let i = 0; i < 40 && r.y + r.fh > W * 16 / 9; i++) { W += 24; r = draw(W); }
+    const H = tall ? Math.round(W * 16 / 9) : Math.round(r.y + r.fh), fy = H - r.fh + 12;
+    r.ops.push({ t: "path", d: `M${r.pad},${fy} H${W - r.pad}`, stroke: C.ink, sw: 1 });
+    const z = 13, warn = I.wrap(WARN, W - 2 * r.pad, tall ? 12 : z, 400, 1)[0];
+    r.ops.push(T(r.pad, fy + 20, warn, tall ? 12 : z, C["ink-2"]));
+    r.ops.push(r.foot ? T(r.pad, fy + 37, r.by, tall ? 12 : z, C["ink-2"]) : T(W - r.pad, fy + 20, r.by, z, C["ink-2"], { anchor: "end" }));
+    return { width: W, height: H, bg: C.paper, ops: r.ops };
+  }
+  /** "Jan 15, 29, Feb 12, 26" */
+  const byMonth = days => days.map((n, i) => (i && OC.ymd(days[i - 1]).m === OC.ymd(n).m ? String(OC.ymd(n).d) : P.shortDay(n))).join(", ");
+  function outRuns() {
+    const V = App.V, used = d => V.classes.some(c => c.on && c.dates.includes(d)), runs = [];
+    for (const d of [...V.out.keys()].sort((a, b) => a - b)) {
+      const why = V.out.get(d), last = runs[runs.length - 1];
+      if (d < V.lo || d > V.hi || (why === "Reading week" ? OC.weekday(d) > 4 : !used(d))) continue;
+      if (last && last[1] === d - 1 && last[2] === why) last[1] = d; else runs.push([d, d, why]);
+    }
+    return runs;
+  }
+  /** Text broken into lines of a width, without cutting any of it. */
+  function lines(text, w, size) {
+    const out = [""];
+    for (const word of text.split(" ")) { const t = out[out.length - 1]; if (t && I.measure(`${t} ${word}`, size) > w) out.push(word); else out[out.length - 1] = t ? `${t} ${word}` : word; }
+    return out;
+  }
+  function table(ops, C, x, y, w, rows, tall) {
+    const z = tall ? 13 : 15, lab = Math.max(...rows.map(r => I.measure(r[0], z, 650))) + 24;
+    for (const [k, v] of rows) {
+      ops.push({ t: "path", d: `M${x},${y} H${x + w}`, stroke: C.hair, sw: 1 }, T(x, y + z * 1.4, k, z, C.ink, { weight: 650 }));
+      for (const l of lines(v, w - lab, z)) { ops.push(T(x + lab, y + z * 1.4, l, z, C.ink)); y += z * 1.45; }
+      y += z * 0.6;
+    }
+    return y;
+  }
+  function courses(ops, C, x, y, w, names, tall) {
+    const z = tall ? 13 : 15, per = tall ? 1 : Math.min(names.length, 2), cw = w / per, lab = Math.max(...names.map(n => I.measure(n[0], z, 650))) + 16;
+    names.forEach(([code, title], i) => {
+      const cx = x + (i % per) * cw;
+      ops.push(T(cx, y + z * 1.2, code, z, C.ink, { weight: 650 }), ...(title ? [T(cx + lab, y + z * 1.2, I.fit(title, cw - lab - 16, z), z, C.ink)] : []));
+      if (i % per === per - 1 || i === names.length - 1) y += z * 1.6;
     });
-    // credit badge, top right, as PrereqFlow's
-    const by = "made by areeb";
-    // a little slack, for an SVG shown in a wider stand-in for mononoki
-    const bw = Math.max(OImage.measure(by, 15, 700), OImage.measure(IMG_SITE, 12, 400, true) * 1.12) + 30;
-    const bx = W - PAD - bw;
-    titleOps.push({ t: "rect", x: bx, y: 16, w: bw, h: 52, r: 12, fill: P.accent, a: 0.12 });
-    titleOps.push({ t: "rect", x: bx, y: 16, w: bw, h: 52, r: 12, stroke: P.accent, sw: 1.2, a: 0.7 });
-    titleOps.push({ t: "text", x: bx + 15, y: 38, text: by, size: 15, weight: 700, color: P.ink });
-    titleOps.push({ t: "text", x: bx + 15, y: 57, text: IMG_SITE, size: 12, color: P.accent, mono: true });
-    y = titleH;
+    return y + 6;
   }
-  y += PAD;
 
-  // the week sheets
-  sheets.forEach((s, i) => {
-    const col = i % perRow, x = PAD + col * (sheetW + gap);
-    let top = y;
-    if (many) { // each week's name over its sheet
-      ops.push({ t: "text", x, y: top + 12, size: 12, color: P.ink3, parts: [{ text: `W${s.index + 1}`, weight: 700, color: P.ink, mono: true }, { text: `  ${fullWeek(s.start)}` }] });
-      top += 20;
+  // ── the dialog ───────────────────────────────────────────────────────────
+  function open() {
+    const V = App.V;
+    O.off = O.off.filter(c => onCodes().includes(c));
+    O.theme = O.theme || (SuiteTheme.isDark() ? "dark" : "light");
+    const view = h("div", { class: "shot" }), bad = h("p", { class: "bad", role: "alert" }), size = h("span", { class: "why" }), opts = h("div", { class: "opts" });
+    const pick = (label, key, list, value) => h("fieldset", {}, h("legend", { class: "why", text: label }), h("div", { class: "seg" }, list.map(([v, t]) =>
+      h("label", {}, h("input", { type: "radio", class: "sr", name: "pic-" + key, value: v, checked: String(value ?? O[key]) === String(v), onchange: () => { O[key] = v; draw(key, v); } }), h("span", { text: t })))));
+    const tick = (label, on, run) => check(label, h("input", { type: "checkbox", checked: on, onchange: e => { run(e.target.checked); paint(); } }));
+    function draw(key, v) {
+      const alt = V.classes.some(c => c.on && c.everyText) || outRuns().length;
+      opts.replaceChildren(pick("What it shows", "scope", scopes()),
+        O.scope === "all" ? "" : pick("Shape", "shape", [["wide", "Wide"], ["tall", "Tall, for a phone"]]),
+        pick("Colours", "theme", [["light", "Light"], ["dark", "Dark"]]),
+        h("fieldset", {}, h("legend", { class: "why", text: "Put in" }), h("div", { class: "ticks" }, tick("Rooms", O.rooms, x => { O.rooms = x; }),
+          O.scope === "term" && alt ? tick("Dates of classes that don’t meet every week", O.table, x => { O.table = x; }) : null, tick("Course names", listed(O), x => { O.list = x; }))),
+        onCodes().length > 1 ? h("fieldset", {}, h("legend", { class: "why", text: "Courses" }), h("div", { class: "ticks" }, onCodes().map(c => tick(c, !O.off.includes(c), x => { O.off = x ? O.off.filter(y => y !== c) : O.off.concat(c); })))) : "",
+        pick("File", "format", [["png", "PNG"], ["svg", "SVG"]]), O.format === "png" ? pick("Size", "scale", [[2, "2×"], [3, "3×"], [4, "4×"], [6, "6×"]]) : "");
+      if (key) { const el = opts.querySelector(`input[name="pic-${key}"][value="${v}"]`); if (el) el.focus(); }
+      paint();
     }
-    const sh = drawWeekSheet(ops, P, x, top, { ...g, start: s.start, blocks: s.blocks, empty: S.skip.size ? "No classes this week (skipped)." : "No classes this week." });
-    if (col === perRow - 1 || i === sheets.length - 1) y = top + sh + (many ? 22 : PAD);
-  });
-
-  // the week table
-  if (o.weeks) y += drawWeekTable(ops, P, PAD, y, W - 2 * PAD, M, o.scope === "week" ? S.week : -1) + PAD - 12;
-
-  // footer: the credit, always
-  const footH = 40, fy = y, ly = fy + 25;
-  ops.push({ t: "rect", x: 0, y: fy, w: W, h: footH, fill: P.head });
-  ops.push({ t: "path", d: `M0,${fy + 0.5} H${W}`, stroke: P.rule2, sw: 1 });
-  const credit = [{ text: "made by areeb · ", weight: 700, color: P.ink2 }, { text: IMG_SITE, color: P.accent, mono: true }];
-  const credW = OImage.measureParts(credit, 12);
-  ops.push({ t: "text", x: W - PAD, y: ly, size: 12, color: P.ink2, anchor: "end", parts: credit });
-  ops.push({ t: "text", x: PAD, y: ly, text: OImage.fit("Not an official Ontario Tech schedule; check yours for changes.", W - 3 * PAD - credW, 11), size: 11, color: P.ink3 });
-  return { width: W, height: fy + footH, bg: P.bg, ops: [...ops, ...titleOps] };
-}
-
-// ── the dialog ───────────────────────────────────────────────────────────
-function imageOptions() {
-  return { scope: IMG.scope, courses: IMG.courses, scale: IMG.scale, format: IMG.format, theme: IMG.theme,
-    title: $("#imgTitle").checked, weeks: $("#imgWeeks").checked, rooms: $("#imgRooms").checked };
-}
-function segOf(sel, options, value, onPick) {
-  const el = $(sel);
-  el.replaceChildren(...options.map(([v, label]) => h("button", { type: "button", role: "radio", "data-v": v, "aria-checked": String(String(v) === String(value)), onclick: () => onPick(v) }, label)));
-}
-function openImageDlg() {
-  if (!S.ics) return;
-  const codes = imgCodes();
-  if (!IMG.courses || ![...IMG.courses].every(c => codes.includes(c)) || !IMG.courses.size) IMG.courses = new Set(codes);
-  if (IMG.scope !== "term" && !S.weeks.length) IMG.scope = "term";
-  $("#imgStatus").textContent = "";
-  $("#imgStatus").classList.remove("err");
-  drawImageDlg();
-  open("#imageDlg");
-}
-function drawImageDlg() {
-  segOf("#imgScope", imageScopes().map(s => [s.id, s.label]), IMG.scope, v => { IMG.scope = v; drawImageDlg(); });
-  $("#imgScopeHint").textContent = imageScopes().find(s => s.id === IMG.scope).hint;
-  segOf("#imgFormat", [["png", "PNG"], ["svg", "SVG"]], IMG.format, v => { IMG.format = v; drawImageDlg(); });
-  segOf("#imgScale", [[2, "2×"], [3, "3×"], [4, "4×"], [6, "6×"]], IMG.scale, v => { IMG.scale = v; drawImageDlg(); });
-  $$("#imgScale button").forEach(b => (b.disabled = IMG.format === "svg"));
-  segOf("#imgTheme", [["current", "Current theme"], ["dark", "Dark"], ["light", "Light / print"]], IMG.theme, v => { IMG.theme = v; drawImageDlg(); });
-  const box = $("#imgCourses");
-  const titles = new Map(S.meetings.map(m => [m.code, m.title]));
-  box.replaceChildren(...imgCodes().map(code => h("label", { class: "sd-check", vars: { "--cc": `var(--c${(S.colors.get(code) || 0) % 8})` }, title: titles.get(code) || "" },
-    h("input", { type: "checkbox", checked: IMG.courses.has(code), onchange: e => { e.target.checked ? IMG.courses.add(code) : IMG.courses.delete(code); updateImageDims(); } }),
-    h("span", { class: "sw", "aria-hidden": "true" }), h("b", { text: code }))));
-  updateImageDims();
-}
-function updateImageDims() {
-  const o = imageOptions(), go = $("#imgGo");
-  try {
-    const spec = buildImageSpec(o);
-    const fit = OImage.fitScale(spec.width, spec.height, o.scale);
-    const px = sc => `${Math.round(spec.width * sc).toLocaleString()} × ${Math.round(spec.height * sc).toLocaleString()} px`;
-    $("#imgDims").textContent = o.format === "svg"
-      ? `Vector · ${Math.round(spec.width)} × ${Math.round(spec.height)} units (scales without loss)`
-      : `${px(fit)}${fit < o.scale ? ` · reduced from ${o.scale}× to stay within the browser's canvas limits` : ""}`;
-    go.disabled = false;
-  } catch (e) {
-    $("#imgDims").textContent = e.message;
-    go.disabled = true;
-  }
-}
-function saveBlob(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const a = h("a", { href: url, download: name });
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-}
-async function runImageExport() {
-  const o = imageOptions(), btn = $("#imgGo"), st = $("#imgStatus");
-  btn.disabled = true;
-  st.classList.remove("err");
-  st.textContent = "Drawing…";
-  try {
-    const spec = buildImageSpec(o);
-    const base = fileName("x").replace(/\.x$/, "") + (o.scope === "term" ? "-schedule" : o.scope === "week" ? `-week-${S.week + 1}` : "-all-weeks");
-    if (o.format === "svg") {
-      saveBlob(new Blob([OImage.toSVG(spec)], { type: "image/svg+xml;charset=utf-8" }), base + ".svg");
-      toast(`Saved ${esc(base)}.svg. Its text uses mononoki and Libre Franklin where they're installed, otherwise similar system fonts (this page can't read font files to embed them).`, null, 6500);
-    } else {
-      const r = await OImage.toPNG(spec, o.scale);
-      saveBlob(r.blob, base + ".png");
-      toast(`Saved ${esc(base)}.png · ${r.w.toLocaleString()} × ${r.h.toLocaleString()} px`, null, 4500);
+    let turn = 0;
+    async function paint() {
+      const mine = ++turn;
+      try {
+        await document.fonts.ready;
+        const sp = spec(O), cv = await I.toCanvas(sp, Math.min(1, 1100 / sp.width) * Math.min(2, devicePixelRatio || 1) * 0.75);
+        if (mine !== turn) return;
+        bad.textContent = "";
+        cv.setAttribute("role", "img"); cv.setAttribute("aria-label", "The picture as it will be saved");
+        view.className = "shot" + (sp.height > sp.width * 1.3 ? " up" : "");
+        view.replaceChildren(cv);
+        const k = I.fitScale(sp.width, sp.height, +O.scale);
+        size.textContent = O.format === "svg" ? "" : `${Math.round(sp.width * k)} × ${Math.round(sp.height * k)} pixels${k < +O.scale ? ", the largest this browser can make" : ""}`;
+      } catch (e) { if (mine === turn) { bad.textContent = e.message; view.replaceChildren(); size.textContent = ""; } }
     }
-    close("#imageDlg");
-    st.textContent = "";
-  } catch (e) {
-    st.textContent = (e && e.message) || String(e);
-    st.classList.add("err");
-  } finally {
-    btn.disabled = false;
+    const d = dialog({ title: "Save a picture", wide: true, body: h("div", { class: "pic" }, view, opts), first: "input",
+      foot: [h("button", { class: "b go", type: "submit" }, "Save the picture"), size, bad],
+      submit: () => { run(() => d.close(true), m => { bad.textContent = m; }); return false; } });
+    draw();
   }
-}
-
-$("#btnImage").addEventListener("click", openImageDlg);
-$("#imgGo").addEventListener("click", runImageExport);
-for (const id of ["#imgTitle", "#imgWeeks", "#imgRooms"]) $(id).addEventListener("change", updateImageDims);
+  async function run(done, fail) {
+    try {
+      const sp = spec(O), name = App.fileName("x").replace(/\.x$/, "") + (O.scope === "term" ? "-schedule" : O.scope === "week" ? `-week-${App.week + 1}` : "-all-weeks") + (O.shape === "tall" && O.scope !== "all" ? "-tall" : "");
+      if (O.format === "svg") { await document.fonts.ready; download(name + ".svg", I.toSVG(sp), "image/svg+xml;charset=utf-8"); done(); say(`Saved ${name}.svg. It looks best where Roboto Serif is installed.`); return; }
+      const r = await I.toPNG(sp, +O.scale);
+      download(name + ".png", r.blob); done(); say(`Saved ${name}.png.`);
+    } catch (e) { fail(e.message || String(e)); }
+  }
+  return { open, spec, options: O };
+})();

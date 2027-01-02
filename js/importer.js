@@ -278,7 +278,8 @@ const OI = (() => {
     if (unscheduled.length) notes.push(`No meeting times found for ${unscheduled.join(", ")} (online, TBA, or their details were collapsed when the page was saved).`);
 
     const t = findTerm(text);
-    return { courses: [...courses.values()], term: t.term, termSource: t.source, notes };
+    const without = unscheduled.map(code => { const i = infos.find(x => x.code === code); return { crn: i.crn || "", code, title: i.title || code, kind: i.kind || "", ...(i.status ? { status: i.status } : {}), meetings: [] }; });
+    return { courses: [...courses.values()], unscheduled: without, term: t.term, termSource: t.source, notes };
   }
 
   // ── HTML (browser only: needs a Document) ────────────────────────────────
@@ -428,8 +429,8 @@ const OI = (() => {
       const first = r.courses.flatMap(c => c.meetings).map(m => m.start_date).find(Boolean);
       if (first) { term = termFromDate(first); termSource = term ? "dates" : ""; }
     }
-    for (const c of r.courses) c.term = term;
-    return { payload: { format: "ontario-tech-calendar-v1", timezone: C.TZ, term, courses: r.courses }, kind, term, termSource, notes: r.notes };
+    for (const c of [...r.courses, ...r.unscheduled]) c.term = term;
+    return { unscheduled: r.unscheduled, payload: { format: "ontario-tech-calendar-v1", timezone: C.TZ, term, courses: r.courses }, kind, term, termSource, notes: r.notes };
   }
 
   return { importSource, parseScheduleText, parseMeeting, htmlToText, rowsFromDoc, importDocument, decodeMHTML, decodeQP, pillboxDays, termFromName, termFromDate, findTerm, MAX_BYTES };

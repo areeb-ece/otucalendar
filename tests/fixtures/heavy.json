@@ -1,0 +1,264 @@
+{
+ "format": "ontario-tech-calendar-v1",
+ "note": "FICTIONAL. Made-up rooms, times and sections for the tests.",
+ "timezone": "America/Toronto",
+ "term": "202701",
+ "courses": [
+  {
+   "term": "202701",
+   "crn": "70101",
+   "code": "SMPL 2100U",
+   "title": "Sample Circuits and Signals",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "08:10",
+     "end_time": "09:30",
+     "days": [
+      "Mon",
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1101"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70102",
+   "code": "SMPL 2200U",
+   "title": "Sample Mathematics III",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "09:40",
+     "end_time": "11:00",
+     "days": [
+      "Tue",
+      "Thu"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1200"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70103",
+   "code": "SMPL 2300U",
+   "title": "Sample Programming",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "12:40",
+     "end_time": "14:00",
+     "days": [
+      "Mon",
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1300"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70104",
+   "code": "SMPL 2200U",
+   "title": "Sample Mathematics III",
+   "meetings": [
+    {
+     "kind": "Tutorial",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "12:40",
+     "end_time": "13:30",
+     "days": [
+      "Mon"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1210"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70105",
+   "code": "SMPL 2500U",
+   "title": "Sample Communication",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "13:10",
+     "end_time": "16:00",
+     "days": [
+      "Mon"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "2040"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70106",
+   "code": "SMPL 2400U",
+   "title": "Sample Digital Systems",
+   "meetings": [
+    {
+     "kind": "Lecture",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "12:40",
+     "end_time": "14:00",
+     "days": [
+      "Tue",
+      "Thu"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1400"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70107",
+   "code": "SMPL 2400U",
+   "title": "Sample Digital Systems",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "13:10",
+     "end_time": "16:00",
+     "days": [
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "2050"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70108",
+   "code": "SMPL 2100U",
+   "title": "Sample Circuits and Signals",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-15",
+     "end_date": "2027-04-09",
+     "start_time": "11:10",
+     "end_time": "14:00",
+     "days": [
+      "Fri"
+     ],
+     "interval_weeks": 2,
+     "building_code": "SMB",
+     "room": "2010"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70109",
+   "code": "SMPL 2300U",
+   "title": "Sample Programming",
+   "meetings": [
+    {
+     "kind": "Laboratory",
+     "start_date": "2027-01-22",
+     "end_date": "2027-04-09",
+     "start_time": "11:10",
+     "end_time": "14:00",
+     "days": [
+      "Fri"
+     ],
+     "interval_weeks": 2,
+     "building_code": "SMB",
+     "room": "2020"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70110",
+   "code": "SMPL 2100U",
+   "title": "Sample Circuits and Signals",
+   "meetings": [
+    {
+     "kind": "Tutorial",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "17:10",
+     "end_time": "18:00",
+     "days": [
+      "Thu"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "1101"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70111",
+   "code": "SMPL 3900U",
+   "title": "Sample Evening Seminar",
+   "meetings": [
+    {
+     "kind": "Seminar",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-09",
+     "start_time": "18:40",
+     "end_time": "21:30",
+     "days": [
+      "Wed"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "3100"
+    }
+   ]
+  },
+  {
+   "term": "202701",
+   "crn": "70112",
+   "code": "SMPL 1900U",
+   "title": "Sample Saturday Studio",
+   "meetings": [
+    {
+     "kind": "Studio",
+     "start_date": "2027-01-11",
+     "end_date": "2027-04-10",
+     "start_time": "09:00",
+     "end_time": "12:00",
+     "days": [
+      "Sat"
+     ],
+     "interval_weeks": 1,
+     "building_code": "SMB",
+     "room": "3000"
+    }
+   ]
+  }
+ ]
+}
