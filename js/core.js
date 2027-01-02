@@ -399,6 +399,13 @@ const OC = (() => {
     };
   }
 
+  /** A saved wording, or null when it can't be used: a bad one must not block the next visit. */
+  function usableStyle(s) {
+    if (!isObj(s) || !["title", "description", "location"].every(k => typeof s[k] === "string")) return null;
+    try { for (const k of ["title", "description", "location"]) templateParts(s[k]); } catch (e) { return null; }
+    return s;
+  }
+
   /** Python str.format-style parsing: literal text, {Field}, {{ and }}. */
   function templateParts(template) {
     if (typeof template !== "string" || template.length > 20000) throw new Error("Templates must be text, with at most 20,000 characters.");
@@ -517,15 +524,18 @@ const OC = (() => {
     const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Ontario Tech Course Exporter//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
       `X-WR-CALNAME:${escapeText(name)}`, `X-WR-TIMEZONE:${TZ}`];
     const stamp = icsUtc(Math.floor(now / 1000) * 1000);
-    const seen = new Set(), events = [];
+    const seen = new Set(), uids = new Set(), events = [];
     meetings.forEach((m, index) => {
       const r = renderEvent(m, style);
       for (const [begin, finish, day] of occurrences(m, skip)) {
         const key = [m.term, m.crn, m.kind, isoUtc(begin), isoUtc(finish)];
-        const k = JSON.stringify(key);
+        // Without a CRN (typed by hand, or not on the page) only the code tells two courses apart.
+        const k = JSON.stringify(m.crn ? key : [...key, m.code]);
         if (seen.has(k)) continue;
         seen.add(k);
-        const uid = uidFor(key);
+        let uid = uidFor(key);
+        if (uids.has(uid)) uid = uidFor([...key, m.code]);
+        uids.add(uid);
         lines.push("BEGIN:VEVENT", `UID:${uid}`, `DTSTAMP:${stamp}`, `DTSTART:${icsUtc(begin)}`, `DTEND:${icsUtc(finish)}`, `SUMMARY:${escapeText(r.title)}`);
         if (r.location) lines.push(`LOCATION:${escapeText(r.location)}`);
         if (r.description) lines.push(`DESCRIPTION:${escapeText(r.description)}`);
@@ -599,7 +609,7 @@ const OC = (() => {
     suiteTerms, TZ, WEEKDAYS, DAY_LABELS, DAY_MS, text, validCrn, pick, parseDate, parseTime, parseDays, hhmm,
     dayNum, ymd, isoDay, weekday, courseRecords, meetingRecords, instructors, label, normalize,
     exclusions, exclusionText, zoneParts, zoneOffset, zonedToUtc, localOf, occurrences, termWeeks, classPatterns, readingWeek, weekList, weekNames,
-    DEFAULT_STYLE, PRESETS, PLACEHOLDERS, roomLabel, valuesFor, templateParts, renderTemplate, renderEvent,
+    DEFAULT_STYLE, PRESETS, PLACEHOLDERS, roomLabel, valuesFor, usableStyle, templateParts, renderTemplate, renderEvent,
     sha256hex, pyJsonStr, uidFor, isoUtc, icsUtc, escapeText, fold, makeCalendar, parseIcs, editableSchedule,
   };
 })();
