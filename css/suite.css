@@ -1,0 +1,153 @@
+/* suite.css, version 1. The same file in prereqflow, otucalendar and GPATools: change one, copy it to the other two.
+ * The shared sheet: type, colour tokens, buttons, fields, the rail, dialogs, menus, the undo slip and
+ * how a grade is drawn. Each tool's own rules are in css/style.css, which loads after this. */
+@font-face{font-family:"Suite Serif";src:url(../assets/fonts/suite-serif.woff2) format("woff2");font-weight:400 700;font-stretch:50% 125%;font-display:swap}
+@font-face{font-family:"Suite Serif";font-style:italic;src:url(../assets/fonts/suite-serif-italic.woff2) format("woff2");font-weight:400 600;font-stretch:50% 100%;font-display:swap}
+:root{
+  color-scheme:light;
+  --paper:#E9EFF1;--sheet:#FBFDFD;--wash:#DCE5E9;--ink:#13213A;--ink-2:#3F4E66;--pencil:#596677;--hair:#C3CDD4;--edge:#6F7E8D;
+  --solid:#13213A;--on-solid:#FBFDFD;--pen:#AE1F2D;--on-pen:#FFFFFF;--focus:#1559D6;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;--s8:72px;--r:2px;
+  --t-min:12px;--t-s:13px;--t-m:15px;--t-l:18px;--t-xl:24px;--t-2xl:34px;
+  --condensed:50%;--regular:88%;--wide:125%;
+  --fast:120ms;--move:240ms;--ease:cubic-bezier(.2,.7,.2,1);
+  --serif:"Suite Serif",Rockwell,"Roboto Slab",Georgia,serif;
+  --gutter:24px;--slip-bottom:20px;
+}
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --paper:#0B2031;--sheet:#122C41;--wash:#1A384F;--ink:#EAF1F3;--ink-2:#B9C9D4;--pencil:#9DB1C0;--hair:#2C4A61;--edge:#7692A6;
+  --solid:#D5E2E8;--on-solid:#0B2031;--pen:#FF9C94;--on-pen:#2B0A0C;--focus:#8FC4FF;
+}
+@media(prefers-color-scheme:dark){:root:not([data-theme]){
+  color-scheme:dark;
+  --paper:#0B2031;--sheet:#122C41;--wash:#1A384F;--ink:#EAF1F3;--ink-2:#B9C9D4;--pencil:#9DB1C0;--hair:#2C4A61;--edge:#7692A6;
+  --solid:#D5E2E8;--on-solid:#0B2031;--pen:#FF9C94;--on-pen:#2B0A0C;--focus:#8FC4FF;
+}}
+@media(max-width:760px){:root{--t-m:16px;--gutter:16px;--slip-bottom:12px}}
+@media(prefers-reduced-motion:reduce){:root{--fast:0s;--move:0s}*,*::before,*::after{transition-duration:0s!important;animation-duration:0s!important}}
+
+*,*::before,*::after{box-sizing:border-box}
+*{min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 var(--t-m)/1.45 var(--serif);font-stretch:var(--regular);font-variant-numeric:lining-nums tabular-nums;font-optical-sizing:auto}
+h1,h2,h3,h4,p,ul,ol,dl,dd,figure,fieldset,legend{margin:0;padding:0}
+ul,ol{list-style:none}
+fieldset{border:0}
+button,input,select,textarea{font:inherit;color:inherit;font-stretch:inherit;font-variant-numeric:inherit;letter-spacing:inherit}
+h1,h2,h3,h4{font-weight:650;line-height:1.15;text-wrap:balance}
+a{color:inherit;text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+[tabindex="-1"]:focus-visible{outline:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[hidden]{display:none!important}
+.code{font-weight:650;white-space:nowrap}
+svg.ic{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:2}
+
+/* skip link: first in the focus order */
+.skip{position:fixed;left:var(--gutter);top:-80px;z-index:60}
+.skip:focus{top:8px}
+
+/* ── buttons and fields ── */
+.b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 14px;border:1px solid var(--edge);border-radius:var(--r);background:var(--sheet);color:var(--ink);font-weight:550;line-height:1.2;text-decoration:none;cursor:pointer;transition:background var(--fast),border-color var(--fast)}
+.b:hover{background:var(--wash);border-color:var(--ink)}
+.b:active,.b[aria-pressed=true],.b[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--ink);border-color:var(--ink)}
+.b.go{background:var(--solid);border-color:var(--solid);color:var(--on-solid)}
+.b.go:hover{background:var(--ink-2);border-color:var(--ink-2);color:var(--sheet)}
+.b.go:active{box-shadow:inset 0 0 0 2px var(--sheet)}
+.q{border:0;background:none;padding:6px 2px;min-height:32px;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px;cursor:pointer;color:inherit;text-align:start}
+.q:hover{text-decoration-thickness:2px}
+.f{min-height:36px;padding:5px 10px;border:1px solid var(--edge);border-radius:var(--r);background:var(--sheet);color:var(--ink);width:100%}
+.f:hover{border-color:var(--ink)}
+::placeholder{color:var(--pencil);opacity:1}
+.f[aria-invalid=true]{border:2px solid var(--pen)}
+textarea.f{resize:vertical;line-height:1.5}
+.lab{display:grid;gap:3px;font-size:var(--t-s)}
+.lab>.f{font-size:var(--t-m)}
+.why{color:var(--ink-2);font-size:var(--t-s)}
+.bad{color:var(--pen);font-weight:600;font-size:14px}
+.chk{display:flex;gap:10px;align-items:flex-start;cursor:pointer;min-height:24px}
+.chk input{appearance:none;flex:none;width:24px;height:24px;margin:0;border:1px solid var(--edge);border-radius:var(--r);background:var(--sheet);display:grid;place-items:center;cursor:pointer}
+.chk input[type=radio]{border-radius:50%}
+.chk input:hover{border-color:var(--ink)}
+.chk input:checked,.chk input:indeterminate{background:var(--solid);border-color:var(--solid)}
+.chk input:checked::before{content:"";width:12px;height:6px;border:solid var(--on-solid);border-width:0 0 2.5px 2.5px;transform:translateY(-2px) rotate(-45deg)}
+.chk input[type=radio]:checked::before{width:8px;height:8px;border:0;border-radius:50%;background:var(--on-solid);transform:none}
+.chk input:indeterminate::before{content:"";width:12px;height:0;border-top:2.5px solid var(--on-solid)}
+.chk>span{padding-top:1px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+summary{cursor:pointer;text-underline-offset:3px}
+summary:hover{text-decoration:underline}
+
+/* ── a grade: an ink block is final, a dashed letter is so far ── */
+.g{position:relative;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;font-size:var(--t-s);line-height:1.3}
+.g b{display:inline-block;min-width:26px;padding:0 5px;text-align:center;font-weight:650;border-radius:var(--r);border:1.5px solid var(--solid);background:var(--solid);color:var(--on-solid)}
+.g.fail b{background:var(--pen);border-color:var(--pen);color:var(--on-pen)}
+.g.sofar{font-style:italic;color:var(--pencil)}
+.g.sofar b{background:none;border:1.5px dashed var(--pencil);color:var(--ink);font-weight:500}
+.est{font-style:italic;color:var(--pencil);font-weight:400;border-bottom:1.5px dashed var(--pencil)}
+
+/* ── the rail: the set's own wordmark, one family at three widths ── */
+.rail{display:flex;align-items:stretch;gap:var(--s5);padding:0 var(--gutter);background:var(--paper);border-bottom:1px solid var(--ink)}
+.rail nav{display:flex;gap:26px;flex:1}
+.rail nav a{display:flex;align-items:baseline;gap:9px;padding:12px 0 9px;text-decoration:none;border-bottom:4px solid transparent;color:var(--ink-2)}
+.rail nav a:hover{border-color:var(--edge)}
+.rail nav a[aria-current]{border-color:var(--ink);color:var(--ink)}
+.rail nav strong{font-size:19px;line-height:1.1;font-weight:500;white-space:nowrap}
+.rail nav a[aria-current] strong{font-weight:700}
+.rail .pf{font-stretch:50%}.rail .oc{font-stretch:88%}.rail .gt{font-stretch:125%}
+.sw{align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:32px;padding:4px 0 4px 8px;border:0;background:none;cursor:pointer;font-size:var(--t-s)}
+.sw i{width:34px;height:18px;border:1.5px solid var(--ink);border-radius:var(--r);background:linear-gradient(90deg,transparent 50%,var(--ink) 50%);display:block}
+.sw[aria-checked=true] i{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}
+.sw:hover i{outline:1px solid var(--ink)}
+
+/* ── handover: one ruled line at the top of the surface that receives something ── */
+.hand{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 0;border-bottom:1px solid var(--ink)}
+.hand p{flex:1 1 300px}
+.hand .acts{gap:8px}
+
+/* ── the undo slip: stays until the next change, no timer ── */
+.slip{position:fixed;left:50%;bottom:var(--slip-bottom);transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:16px;padding:8px 8px 8px 16px;background:var(--solid);color:var(--on-solid);border-radius:var(--r);max-width:calc(100vw - 24px);width:max-content}
+.slip.plain{padding-right:16px}
+.slip .b{min-height:32px;background:transparent;border-color:currentColor;color:inherit}
+.slip .b:hover{text-decoration:underline;text-underline-offset:3px}
+.slip :focus-visible{outline-color:var(--on-solid)}
+
+/* ── menus ── */
+.menu{position:absolute;z-index:40;min-width:220px;max-width:min(340px,calc(100vw - 16px));max-height:min(70vh,560px);overflow:auto;padding:4px 0;background:var(--sheet);border:1.5px solid var(--ink);border-radius:var(--r)}
+.menu .it{display:flex;align-items:center;justify-content:space-between;gap:20px;width:100%;min-height:36px;padding:6px 14px;border:0;background:none;text-align:start;cursor:pointer;color:inherit;text-decoration:none}
+.menu .it:hover,.menu .it:focus{background:var(--wash)}
+.menu .it:focus-visible{outline-offset:-3px}
+.menu .it .v{color:var(--ink-2)}
+.menu .it[aria-checked=true]{font-weight:650}
+.menu hr{margin:4px 0;border:0;border-top:1px solid var(--hair)}
+
+/* ── dialogs: a centred sheet, or a full page on a phone ── */
+dialog.dlg{width:min(560px,calc(100vw - 48px));max-width:none;max-height:calc(100dvh - 48px);padding:0;border:1.5px solid var(--ink);border-radius:var(--r);background:var(--sheet);color:var(--ink);overflow:hidden}
+dialog.dlg[open]{display:flex;flex-direction:column}
+dialog.dlg.wide{width:min(1040px,calc(100vw - 48px))}
+dialog.dlg::backdrop{background:rgb(11 32 49/.55)}
+.dlg>header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 14px 12px 20px;border-bottom:2px solid var(--ink)}
+.dlg>header h2{font-size:20px}
+.dlg .x{display:grid;place-items:center;width:36px;height:36px;border:0;background:none;cursor:pointer}
+.dlg .x:hover{background:var(--wash)}
+.dlg form,.dlg .dbody{display:contents}
+.dlg .in{display:grid;align-content:start;gap:16px;padding:18px 20px;overflow:auto;flex:1}
+.dlg .row{display:flex;flex-wrap:wrap;gap:12px 16px}
+.dlg .row>*{flex:1 1 140px}
+.dlg .row>.fix{flex:0 0 auto}
+.dlg>footer,.dlg form>footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--hair);background:var(--sheet)}
+.dlg footer .end{margin-left:auto}
+
+@media(max-width:760px){
+  .rail{gap:10px}.rail nav{gap:14px;justify-content:space-between}.rail nav a{padding:13px 0 9px}.rail nav strong{font-size:16px}
+  .sw span{display:none}.sw{min-height:44px;min-width:44px;justify-content:flex-end}
+  .b,.q,.f{min-height:44px}.f{font-size:16px}
+  .chk{min-height:44px;align-items:center}.chk>span{padding-top:0}
+  .slip{width:calc(100vw - 32px);justify-content:space-between}
+  .menu .it{min-height:44px}
+  dialog.dlg,dialog.dlg.wide{width:100vw;height:100dvh;max-height:none;margin:0;border:0}
+  .dlg .x{width:44px;height:44px}
+}
+@media(max-width:345px){.rail{padding:0 12px;gap:4px}.rail nav{gap:6px}.rail nav strong{font-size:13px}}
