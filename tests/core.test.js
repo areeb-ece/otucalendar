@@ -240,3 +240,20 @@ test("registration status: every wording of not being in the class, and being in
   for (const s of ["Wait Listed", "**Wait-Listed**", "Waitlisted", "Deleted", "Drop/Delete", "Web Dropped", "Withdrew", "Canceled"]) assert.equal(count(s), 0, s);
   for (const s of ["", "Registered", "**Web Registered**", "Registered from Waitlist"]) assert.equal(count(s), 1, s);
 });
+
+test("two courses at the same time are both in the file, even without CRNs", () => {
+  const course = (code, crn = "") => ({ code, title: code, crn, term: "202701", meetings: [{ kind: "Lecture", start_date: "2027-01-11", end_date: "2027-01-25", start_time: "10:00", end_time: "11:00", days: ["Mon"] }] });
+  const file = (...c) => OC.makeCalendar(OC.normalize({ courses: c }).meetings);
+  const both = file(course("AAA 1000U"), course("BBB 1000U"));
+  assert.equal(both.count, 6);
+  assert.equal(new Set(both.events.map(e => e.uid)).size, 6, "each event has its own UID");
+  assert.deepEqual(both.events.slice(0, 3).map(e => e.uid), file(course("AAA 1000U")).events.map(e => e.uid), "the UIDs a lone course had stay as they were");
+  assert.equal(file(course("AAA 1000U", "70001"), course("BBB 1000U", "70002")).count, 6);
+  assert.equal(file(course("AAA 1000U"), course("AAA 1000U")).count, 3, "the same class listed twice is still one");
+});
+
+test("a saved wording that can't be used is not loaded", () => {
+  const ok = { title: "{CourseCode}", description: "", location: "" };
+  assert.equal(OC.usableStyle(ok), ok);
+  for (const bad of [null, [], "x", {}, { ...ok, location: 3 }, { ...ok, title: "{CourseCode" }, { ...ok, description: "{Nope}" }]) assert.equal(OC.usableStyle(bad), null, JSON.stringify(bad));
+});

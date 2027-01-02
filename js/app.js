@@ -65,8 +65,8 @@ const MANUAL = [];
 
 function loadStyle() {
   try {
-    const s = JSON.parse(localStorage.getItem(STYLE_KEY) || "null");
-    if (s && ["title", "description", "location"].every(k => typeof s[k] === "string")) return s;
+    const s = OC.usableStyle(JSON.parse(localStorage.getItem(STYLE_KEY) || "null"));
+    if (s) return s;
   } catch (e) {}
   return { ...OC.PRESETS.Minimal };
 }
