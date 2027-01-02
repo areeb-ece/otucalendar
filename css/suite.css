@@ -137,7 +137,7 @@ dialog.dlg::backdrop{background:rgb(11 32 49/.55)}
 .dlg .row{display:flex;flex-wrap:wrap;gap:12px 16px}
 .dlg .row>*{flex:1 1 140px}
 .dlg .row>.fix{flex:0 0 auto}
-.dlg>footer,.dlg form>footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--hair);background:var(--sheet)}
+.dlg footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-top:1px solid var(--hair);background:var(--sheet)}
 .dlg footer .end{margin-left:auto}
 
 @media(max-width:760px){

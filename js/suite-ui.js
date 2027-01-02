@@ -154,21 +154,24 @@ const SuiteUI = (function () {
   const drafts = new Map();
   function dialog({ title, body, foot, wide, submit, key, onclose, first }) {
     const opener = document.activeElement, openerId = opener && opener.id;
-    let kept = false;
-    const close = (done) => { kept = !!done; d.close(); };
+    let over = false;
+    // finished at once, not on the browser's later "close" event, so what runs next can move focus
+    const close = (done) => { if (over) return; over = true; finish(!!done); };
     const head = h("header", {}, h("h2", { id: "dlgTitle", text: title }), h("button", { type: "button", class: "x", "aria-label": "Close", onclick: () => close(false) }, icon("x")));
     const inner = h("div", { class: "in" }, body);
     const footer = foot ? h("footer", {}, foot) : null;
     const d = h("dialog", { class: "dlg" + (wide ? " wide" : ""), "aria-labelledby": "dlgTitle" }, head,
-      submit ? h("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); if (submit(e.target) !== false) close(true); } }, inner, footer) : h("div", { class: "dbody" }, inner, footer));
+      submit ? h("form", { novalidate: true, onsubmit: (e) => { e.preventDefault(); const then = submit(e.target); if (then === false) return; close(true); if (typeof then === "function") then(); } }, inner, footer) : h("div", { class: "dbody" }, inner, footer));
     const fields = () => [...d.querySelectorAll("input[id]:not([type=file]),select[id],textarea[id]")];
-    d.addEventListener("close", () => {
+    const finish = (kept) => {
       if (key) { if (kept) drafts.delete(key); else drafts.set(key, fields().map((f) => [f.id, /^(checkbox|radio)$/.test(f.type) ? f.checked : f.value])); }
+      d.close();
       d.remove();
       const back = opener && document.contains(opener) ? opener : openerId ? document.getElementById(openerId) : null;
       if (back) back.focus({ preventScroll: true });
       if (onclose) onclose(kept);
-    });
+    };
+    d.addEventListener("close", () => close(false));
     d.addEventListener("pointerdown", (e) => { if (e.target === d) { const r = d.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) close(false); } });
     document.body.append(d);
     d.showModal();

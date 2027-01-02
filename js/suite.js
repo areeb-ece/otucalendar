@@ -140,17 +140,21 @@
       ? data.courses.filter(isObj).map((c) => ({
           code: normCode(c.code), name: str(c.name) || normCode(c.code),
           semester: numOr(+c.semester, 0), semesters: isObj(c.semesters) ? c.semesters : {},
-          programs: strs(c.programs),
+          programs: strs(c.programs), electiveIn: strs(c.electiveIn),
         })).filter((c) => c.code)
       : [];
     const completed = isObj(p) ? strs(p.completed).map(normCode) : [];
     const goals = isObj(p) ? strs(p.goals).map(normCode) : [];
+    // the semesters each program leaves for electives, one entry per slot: { program: [7, 7, 8] }
+    const slots = {};
+    const given = data && isObj(data.electives) && isObj(data.electives.slots) ? data.electives.slots : {};
+    for (const [p, list] of Object.entries(given)) if (Array.isArray(list)) slots[p] = list.map(Number).filter((n) => Number.isInteger(n) && n > 0);
     if (!courses.length && !completed.length && !goals.length) return null;
     return {
       courses,
       programs: data ? strs(data.programs) : [],
       program: data && typeof data.filter === "string" && data.filter !== "__manual__" ? data.filter : "",
-      completed, goals,
+      completed, goals, slots,
     };
   }
 
