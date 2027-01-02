@@ -57,18 +57,17 @@ timetable, downloads the file and imports it into their calendar app.
   courses a student is grading for (no rooms, instructors, dates, names or student
   numbers; never the fictional sample). A checkbox in the GPA Tools panel forgets it and
   stops saving (`otucalendar.shareGpa`); "Start over" leaves it. Also kept in localStorage:
-  templates (`otucalendar.style`), the offline theme (`otucalendar.theme`) and the shared
-  display settings (`design.settings`). Nothing is sent anywhere.
-- Uses the shared design system from areeb-ece.github.io/design/ (tokens, sd- components,
-  settings, night sky, text font) and keeps an offline fallback in `css/style.css` for when
-  the page is opened from disk.
+  templates (`otucalendar.style`) and the light or dark choice every site here shares
+  (`design.settings`). The schedule itself, with rooms, teachers and dates, is kept only if the
+  student presses "Keep this schedule here" (`otucalendar.schedule.v1`). Nothing is sent anywhere.
+- Its look is its own copy of the set's files; it loads nothing from another site.
 - Not an official Ontario Tech application.
 
 ## Brand Commitments
 
-- Name: OTU Calendar; wordmark OTU/CALENDAR; "made by areeb", lowercase.
-- Shares the look of areeb-ece.github.io: Libre Franklin for text, mononoki for codes,
-  times, figures and the `.ics` text (confirmed 2026-10-20).
+- Name: OTU Calendar, set in Roboto Serif at 88% width. The three names side by side are the
+  set's wordmark. "Made by areeb.", lowercase name.
+- Looks like a printer's proof. One typeface for text, codes, times and figures.
 - Voice: plain and short; says what happens to the student's data.
 
 ## Evidence on Hand
@@ -83,12 +82,11 @@ timetable, downloads the file and imports it into their calendar app.
 1. Privacy is shown, not claimed: the page states plainly what it reads and that nothing
    leaves the tab.
 2. Preview before download: the student can always check the exact result first.
-3. The common path is short: import, skip the holidays, download. Everything else waits
-   behind it.
-4. One family: looks and settings match the portfolio and the other two tools.
+3. The common path is short: add the schedule, answer the questions, take the file. Everything
+   else waits behind it.
+4. One set: looks, words and data match PrereqFlow and GPA Tools.
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA in every shared theme: text contrast, visible focus, full keyboard use
-(including week navigation and dialogs), `prefers-reduced-motion` and the shared
-"Animations" switch respected, and usable on a phone.
+WCAG 2.2 AA in light and dark: text contrast, visible focus, full keyboard use (including week
+navigation and dialogs), `prefers-reduced-motion` respected, and usable on a phone.
